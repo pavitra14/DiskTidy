@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14B8A6"/>
+      <stop offset="1" stop-color="#4338CA"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.26"/>
+      <stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- macOS icon tile: 824pt squircle centred on the 1024pt canvas -->
+  <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#bg)"/>
+  <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#gloss)"/>
+
+  <!-- Disk platter with a wedge swept clean (top right) -->
+  <path d="M 782.5 457.5 A 280 280 0 1 1 584.5 259.5 L 537.9 433.4 A 100 100 0 1 0 608.6 504.1 Z"
+        fill="#FFFFFF" fill-opacity="0.97"/>
+
+  <!-- Data tracks -->
+  <path d="M 681 484.7 A 175 175 0 1 1 557.3 361" fill="none" stroke="#3B5BD6" stroke-opacity="0.30" stroke-width="9" stroke-linecap="round"/>
+  <path d="M 734.2 470.5 A 230 230 0 1 1 571.5 307.8" fill="none" stroke="#3B5BD6" stroke-opacity="0.30" stroke-width="9" stroke-linecap="round"/>
+
+  <!-- Spindle -->
+  <circle cx="512" cy="530" r="34" fill="#FFFFFF"/>
+  <circle cx="512" cy="530" r="12" fill="#4338CA" fill-opacity="0.55"/>
+
+  <!-- Sparkles where the wedge was cleaned -->
+  <path d="M 700 300 Q 700 350 750 350 Q 700 350 700 400 Q 700 350 650 350 Q 700 350 700 300 Z" fill="#FDE68A"/>
+  <path d="M 790 250 Q 790 275 815 275 Q 790 275 790 300 Q 790 275 765 275 Q 790 275 790 250 Z" fill="#FDE68A" fill-opacity="0.9"/>
+  <path d="M 640 225 Q 640 240 655 240 Q 640 240 640 255 Q 640 240 625 240 Q 640 240 640 225 Z" fill="#FDE68A" fill-opacity="0.8"/>
+</svg>

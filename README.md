@@ -1,4 +1,13 @@
-# DiskTidy
+<p align="center">
+  <img src="Branding/icon.png" alt="DiskTidy icon" width="128" height="128">
+</p>
+
+<h1 align="center">DiskTidy</h1>
+
+<p align="center">
+  Weekly disk cleanup suggestions for your Mac's menu bar.<br>
+  Local only · Open source · MIT
+</p>
 
 A small macOS menu bar app that scans your disk once a week and suggests the exact commands to free up space. It never deletes anything on its own: you read the command, then copy it or run it in Terminal yourself.
 
@@ -113,7 +122,10 @@ Sources/DiskTidy/
   Extras.swift        unused apps, Downloads
   Projects.swift      stale project folders, leftovers, Time Machine, biggest folders
 build.sh              builds and bundles DiskTidy.app
+Branding/             app icon (icon.svg is the source), AppIcon.icns, social preview, render.swift
 ```
+
+The icon is drawn as a vector in [`Branding/icon.svg`](Branding/icon.svg). To re-render the PNGs and social preview after editing it, see [`Branding/render.swift`](Branding/render.swift).
 
 ## License
 

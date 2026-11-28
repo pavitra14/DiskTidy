@@ -8,8 +8,9 @@ BIN="$(swift build -c release --show-bin-path)/DiskTidy"
 
 APP="DiskTidy.app"
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/DiskTidy"
+cp Branding/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 printf '%s\n' \
 '<?xml version="1.0" encoding="UTF-8"?>' \
@@ -18,6 +19,7 @@ printf '%s\n' \
 '  <key>CFBundleIdentifier</key><string>dev.pavitra.DiskTidy</string>' \
 '  <key>CFBundleName</key><string>DiskTidy</string>' \
 '  <key>CFBundleExecutable</key><string>DiskTidy</string>' \
+'  <key>CFBundleIconFile</key><string>AppIcon</string>' \
 '  <key>CFBundlePackageType</key><string>APPL</string>' \
 '  <key>CFBundleShortVersionString</key><string>1.0</string>' \
 '  <key>CFBundleVersion</key><string>1</string>' \
