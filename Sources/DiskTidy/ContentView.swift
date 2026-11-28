@@ -46,8 +46,16 @@ struct ContentView: View {
                     PointMark(x: .value("Date", p.date), y: .value("Free GB", Double(p.free) / 1e9))
                 }
                 .chartYScale(domain: .automatic(includesZero: false))
-                .chartYAxisLabel("GB free")
-                .frame(height: 70)
+                .chartYAxis {
+                    AxisMarks(position: .trailing, values: .automatic(desiredCount: 2)) { v in
+                        AxisGridLine()
+                        AxisValueLabel {
+                            if let gb = v.as(Double.self) { Text("\(Int(gb)) GB") }
+                        }
+                    }
+                }
+                .chartXAxis(.hidden)
+                .frame(height: 50)
             }
             if let t = model.trendText {
                 Text(t).font(.caption).foregroundStyle(.secondary)
@@ -88,7 +96,7 @@ struct ContentView: View {
                     }
                 }
             }
-            .frame(maxHeight: 380)
+            .frame(height: 360)
         }
     }
 
@@ -224,7 +232,7 @@ struct FoldersView: View {
                         }
                     }
                 }
-                .frame(maxHeight: 380)
+                .frame(height: 360)
                 Button("Re-analyze") { Task { await model.analyzeFolders() } }.controlSize(.small)
             }
         }
