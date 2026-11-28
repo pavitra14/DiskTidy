@@ -1,0 +1,5 @@
+.build/
+DiskTidy.app/
+.DS_Store
+*.xcodeproj
+xcuserdata/
