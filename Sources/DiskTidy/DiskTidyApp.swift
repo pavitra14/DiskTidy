@@ -1,4 +1,25 @@
+import AppKit
 import SwiftUI
+
+/// Menu bar icon. It's a template image, so macOS tints it for light/dark menu bars.
+/// Falls back to an SF Symbol when running outside the app bundle (e.g. `swift run`).
+struct MenuBarGlyph: View {
+    private static let image: NSImage? = {
+        guard let url = Bundle.main.url(forResource: "MenuBarIcon", withExtension: "png"),
+              let img = NSImage(contentsOf: url) else { return nil }
+        img.size = NSSize(width: 18, height: 18)
+        img.isTemplate = true
+        return img
+    }()
+
+    var body: some View {
+        if let img = Self.image {
+            Image(nsImage: img)
+        } else {
+            Image(systemName: "internaldrive")
+        }
+    }
+}
 
 @main
 struct DiskTidyApp: App {
@@ -8,7 +29,7 @@ struct DiskTidyApp: App {
         MenuBarExtra {
             ContentView(model: model)
         } label: {
-            Image(systemName: "internaldrive")
+            MenuBarGlyph()
         }
         .menuBarExtraStyle(.window)
     }

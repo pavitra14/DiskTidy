@@ -11,6 +11,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/DiskTidy"
 cp Branding/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+cp Branding/MenuBarIcon.png "$APP/Contents/Resources/MenuBarIcon.png"
 
 printf '%s\n' \
 '<?xml version="1.0" encoding="UTF-8"?>' \

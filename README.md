@@ -122,7 +122,7 @@ Sources/DiskTidy/
   Extras.swift        unused apps, Downloads
   Projects.swift      stale project folders, leftovers, Time Machine, biggest folders
 build.sh              builds and bundles DiskTidy.app
-Branding/             app icon (icon.svg is the source), AppIcon.icns, social preview, render.swift
+Branding/             app icon and menu bar glyph (SVG sources), .icns/PNGs, social preview, render.swift
 ```
 
 The icon is drawn as a vector in [`Branding/icon.svg`](Branding/icon.svg). To re-render the PNGs and social preview after editing it, see [`Branding/render.swift`](Branding/render.swift).
