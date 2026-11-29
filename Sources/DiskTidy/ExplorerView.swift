@@ -94,7 +94,10 @@ struct ExplorerHeader: View {
 
     private var subtitle: String {
         guard let scan = model.explorerScan else { return "Browse every folder by size" }
-        return "\(formatBytes(scan.totalBytes)) in \(scan.fileCount.formatted()) files · scanned \(relativeDate(scan.finished))"
+        var text = "\(formatBytes(scan.totalBytes)) in \(scan.fileCount.formatted()) files · scanned \(relativeDate(scan.finished))"
+        // "Entire disk" walks the Data volume (where your files live); the sealed, read-only system volume isn't included.
+        if scan.root == "/" { text += " · excludes the read-only system volume" }
+        return text
     }
 
     private var scopeMenu: some View {
