@@ -208,8 +208,8 @@ cd DiskTidy &amp;&amp; ./build.sh &amp;&amp; open DiskTidy.app</code></pre>
           </div>
           <div>
             <h3>Update it</h3>
-            <pre data-copy><code>cd DiskTidy &amp;&amp; git pull &amp;&amp; ./build.sh</code></pre>
-            <p class="small">Quit the running copy first.</p>
+            <pre data-copy><code>cd DiskTidy &amp;&amp; git pull &amp;&amp; ./build.sh &amp;&amp; rm -rf /Applications/DiskTidy.app &amp;&amp; mv DiskTidy.app /Applications/</code></pre>
+            <p class="small">Quit the running copy first. This replaces the copy in Applications, and macOS may ask for Full Disk Access again.</p>
           </div>
           <div>
             <h3>Remove it</h3>

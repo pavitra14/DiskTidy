@@ -71,7 +71,7 @@ DiskTidy appears in your menu bar. Click it, then press **Scan now**.
 | To | Run |
 |---|---|
 | Keep it | `mv DiskTidy.app /Applications/`, then turn on **Open DiskTidy at login** in Settings |
-| Update it | `cd DiskTidy && git pull && ./build.sh` (quit the running copy first) |
+| Update it | `cd DiskTidy && git pull && ./build.sh && rm -rf /Applications/DiskTidy.app && mv DiskTidy.app /Applications/` (quit the running copy first; skip the last two steps if you never moved it) |
 | Remove it | `rm -rf /Applications/DiskTidy.app ~/Library/Application\ Support/DiskTidy && defaults delete dev.pavitra.DiskTidy` |
 
 **Good to know**
@@ -94,7 +94,7 @@ DiskTidy appears in your menu bar. Click it, then press **Scan now**.
 
 ## Command line
 
-The same engine, for terminals and scripts. It's bundled at `DiskTidy.app/Contents/MacOS/disktidy-cli`, or run it from source with `swift run disktidy-cli`.
+The same engine, for terminals and scripts. It's bundled inside the app at `/Applications/DiskTidy.app/Contents/MacOS/disktidy-cli` (or `DiskTidy.app/Contents/MacOS/disktidy-cli` in the folder you built it in), or run it from source with `swift run disktidy-cli`. The examples below call it `disktidy-cli`.
 
 ```bash
 disktidy-cli scan                    # ranked cleanup suggestions
