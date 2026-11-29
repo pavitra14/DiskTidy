@@ -74,9 +74,9 @@ struct PopoverRow: View {
             }
             Spacer(minLength: 6)
             if hovering {
-                Button { model.copyToPasteboard(s.command); copied = true } label: { Image(systemName: copied ? "checkmark" : "doc.on.doc") }
+                Button { model.copyToPasteboard(s.command); copied = true } label: { Image(systemName: copied ? "checkmark" : "doc.on.doc").accessibilityLabel(copied ? "Copied" : "Copy command for \(s.title)") }
                     .help("Copy command")
-                Button { model.runInTerminal(s.command) } label: { Image(systemName: "terminal") }.help("Run in Terminal")
+                Button { model.runInTerminal(s.command) } label: { Image(systemName: "terminal").accessibilityLabel("Run \(s.title) in Terminal") }.help("Run in Terminal")
             } else {
                 Text(s.bytes > 0 ? (s.estimated ? "≤ " : "") + formatBytes(s.bytes) : "Size unknown")
                     .font(.callout).monospacedDigit().foregroundStyle(.secondary)

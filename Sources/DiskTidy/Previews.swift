@@ -134,8 +134,7 @@ enum PreviewRenderer {
     static func run(outputFolder: String) {
         MainActor.assumeIsolated {
             let app = NSApplication.shared
-            app.setActivationPolicy(.regular)       // an accessory app may not be allowed to become fully active
-            app.activate(ignoringOtherApps: true)   // an inactive app draws prominent buttons and switches grey
+            app.setActivationPolicy(.accessory)
             let dir = URL(fileURLWithPath: outputFolder, isDirectory: true)
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 
@@ -184,9 +183,6 @@ enum PreviewRenderer {
         RunLoop.main.run(until: Date().addingTimeInterval(0.9))
         hosting.layoutSubtreeIfNeeded()
 
-        if ProcessInfo.processInfo.environment["DISKTIDY_PREVIEW_DEBUG"] != nil {
-            FileHandle.standardError.write(Data("app active: \(NSApp.isActive), window key: \(window.isKeyWindow)\n".utf8))
-        }
         guard let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else { return }
         hosting.cacheDisplay(in: hosting.bounds, to: rep)
         if let data = rep.representation(using: .png, properties: [:]) { try? data.write(to: url) }

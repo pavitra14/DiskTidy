@@ -8,6 +8,7 @@ struct LargeFilesView: View {
     @State private var olderDays = 0
     @State private var kind: FileKind?
     @State private var query = ""
+    @FocusState private var filterFocused: Bool
 
     private var files: [LargeFile] {
         LargeFiles.filter(model.largeFiles, minBytes: Int64(minMB) << 20, olderThanDays: olderDays, kind: kind, query: query)
@@ -21,6 +22,7 @@ struct LargeFilesView: View {
             }
             .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 12)
             Divider().opacity(0.5)
+                .background(Button("Filter") { filterFocused = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true))
 
             if model.explorerScan == nil {
                 EmptyState(symbol: "doc.badge.ellipsis", title: "No scan yet",
@@ -55,7 +57,7 @@ struct LargeFilesView: View {
             Spacer()
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Filter", text: $query).textFieldStyle(.plain).frame(width: 140)
+                TextField("Filter", text: $query).textFieldStyle(.plain).frame(width: 140).focused($filterFocused)
             }
             .padding(.horizontal, 10).padding(.vertical, 5)
             .background(.quaternary.opacity(0.4), in: Capsule())
@@ -80,8 +82,8 @@ struct LargeFileRow: View {
             Text(file.modified.formatted(.relative(presentation: .named))).font(.caption).foregroundStyle(.secondary)
             Text(formatBytes(file.bytes)).font(.callout.weight(.semibold)).monospacedDigit().frame(width: 84, alignment: .trailing)
             HStack(spacing: 4) {
-                Button { model.reveal(file.path) } label: { Image(systemName: "magnifyingglass") }.help("Reveal in Finder")
-                Button { Task { await model.moveToTrash([file.path]) } } label: { Image(systemName: "trash") }.help("Move to Trash")
+                Button { model.reveal(file.path) } label: { Image(systemName: "magnifyingglass") }.help("Reveal in Finder").accessibilityLabel("Reveal \(file.name) in Finder")
+                Button { Task { await model.moveToTrash([file.path]) } } label: { Image(systemName: "trash") }.help("Move to Trash").accessibilityLabel("Move \(file.name) to the Trash")
             }
             .buttonStyle(.plain).foregroundStyle(.secondary)
             .opacity(hovering ? 1 : 0.35)
@@ -166,7 +168,7 @@ struct DuplicateGroupCard: View {
                     Button("Keep selected, Trash the rest") { Task { await model.trashDuplicates(group) } }.buttonStyle(.borderedProminent).tint(Theme.accent)
                     Menu {
                         Button("Replace the others with clones…") { Task { await model.replaceWithClones(group) } }
-                    } label: { Image(systemName: "ellipsis.circle") }
+                    } label: { Image(systemName: "ellipsis.circle").accessibilityLabel("More ways to clean up these copies") }
                     .menuStyle(.borderlessButton).fixedSize()
                 }
                 ForEach(group.files) { f in fileRow(f) }
@@ -242,7 +244,7 @@ struct ChangesView: View {
                             Text(shortPath(c.path)).font(.callout).lineLimit(1).truncationMode(.head)
                             Spacer()
                             Text((c.delta >= 0 ? "+" : "−") + formatBytes(abs(c.delta))).font(.callout.weight(.semibold)).monospacedDigit().foregroundStyle(color)
-                            Button { model.reveal(c.path) } label: { Image(systemName: "magnifyingglass.circle") }
+                            Button { model.reveal(c.path) } label: { Image(systemName: "magnifyingglass.circle").accessibilityLabel("Reveal in Finder") }
                                 .buttonStyle(.plain).foregroundStyle(.secondary).help("Reveal in Finder")
                         }
                         SizeBar(fraction: Double(abs(c.delta)) / maxDelta, color: color, height: 4)

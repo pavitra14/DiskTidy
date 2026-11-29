@@ -20,11 +20,22 @@ enum Theme {
     /// The lighter teal, for tints, bars and symbols.
     static let teal = Color(red: 0.078, green: 0.722, blue: 0.651)
 
+    /// A colour that switches with the appearance. Text colours must clear 4.5:1 on the window background in
+    /// both modes, so light and dark are chosen separately, not shared.
+    static func adaptive(light: (Double, Double, Double), dark: (Double, Double, Double)) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let c = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+            return NSColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+        })
+    }
+
+    /// Risk and growth text. Measured contrast: light 5.0 to 6.6:1 (on white and on the grey window),
+    /// dark 5.4 to 8.1:1. The earlier single set failed in both modes (2.7 to 3.4:1).
     static func color(for risk: Risk) -> Color {
         switch risk {
-        case .safe: Color(red: 0.16, green: 0.62, blue: 0.36)
-        case .review: Color(red: 0.80, green: 0.50, blue: 0.04)
-        case .careful: Color(red: 0.82, green: 0.22, blue: 0.22)
+        case .safe: adaptive(light: (0.05, 0.42, 0.20), dark: (0.30, 0.80, 0.50))
+        case .review: adaptive(light: (0.58, 0.33, 0.00), dark: (0.97, 0.70, 0.20))
+        case .careful: adaptive(light: (0.74, 0.13, 0.13), dark: (0.98, 0.45, 0.45))
         }
     }
 
@@ -146,11 +157,14 @@ struct StorageBar: View {
             let totalD = Double(max(total, 1))
             let clearableBytes = clearable.reduce(Int64(0)) { $0 + $1.bytes }
             let inUse = max(used - clearableBytes, 0)
+            // Dim the others only when the hovered row is itself one of the slices. Hovering a Review or
+            // Careful row (not on the bar) must leave the bar alone.
+            let focusing = highlighted.map { id in clearable.contains { $0.id == id } } ?? false
             HStack(spacing: 1.5) {
                 Rectangle().fill(.primary.opacity(0.30)).frame(width: width * Double(inUse) / totalD)
                 ForEach(clearable) { seg in
                     Rectangle()
-                        .fill(Theme.teal.opacity(highlighted == nil || highlighted == seg.id ? 1 : 0.35))
+                        .fill(Theme.teal.opacity(!focusing || highlighted == seg.id ? 1 : 0.35))
                         .frame(width: max(2, width * Double(seg.bytes) / totalD))
                 }
                 Rectangle().fill(.primary.opacity(0.07))
@@ -159,6 +173,9 @@ struct StorageBar: View {
         }
         .frame(height: height)
         .animation(.easeOut(duration: 0.18), value: highlighted)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Disk usage")
+        .accessibilityValue("\(formatBytes(used)) in use, \(formatBytes(clearable.reduce(0) { $0 + $1.bytes })) can be cleared, \(formatBytes(max(total - used, 0))) free")
     }
 }
 
@@ -205,7 +222,7 @@ struct ToastView: View {
             Text(toast.message).font(.callout).lineLimit(2)
             if toast.canUndo { Button("Undo", action: undo).buttonStyle(.bordered).controlSize(.small) }
             Button(action: dismiss) { Image(systemName: "xmark").font(.caption.weight(.bold)) }
-                .buttonStyle(.plain).foregroundStyle(.secondary)
+                .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Dismiss")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)

@@ -60,7 +60,8 @@ extension AppModel {
         let gone = Set(paths)
         func isGone(_ p: String) -> Bool { gone.contains { p == $0 || p.hasPrefix($0 + "/") } }
 
-        withAnimation(.spring(duration: 0.4)) {
+        hoveredSuggestionID = nil
+        withAnimation(.easeOut(duration: 0.3)) {
             // Cleanup suggestions: drop removed items; a suggestion with nothing left disappears.
             var updated: [Suggestion] = []
             for var s in allSuggestions {

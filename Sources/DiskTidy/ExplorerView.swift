@@ -125,7 +125,7 @@ struct FolderBreadcrumb: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Button { model.goUp() } label: { Image(systemName: "chevron.left").font(.callout.weight(.semibold)) }
+            Button { model.goUp() } label: { Image(systemName: "chevron.left").font(.callout.weight(.semibold)).accessibilityLabel("Up one folder") }
                 .buttonStyle(.plain)
                 .disabled(!model.canGoUp)
                 .opacity(model.canGoUp ? 1 : 0.3)

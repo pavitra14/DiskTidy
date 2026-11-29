@@ -304,7 +304,7 @@ struct SuggestionRow: View {
             Menu {
                 Button("Snooze for 30 days") { model.snooze(s) }
                 Button("Never suggest this") { model.neverSuggest(s) }
-            } label: { Image(systemName: "ellipsis.circle") }
+            } label: { Image(systemName: "ellipsis.circle").accessibilityLabel("Snooze or hide \(s.title)") }
             .menuStyle(.borderlessButton).fixedSize()
         }
         .controlSize(.regular)
@@ -336,7 +336,7 @@ struct ItemChecklist: View {
                     }
                     Spacer()
                     Text(formatBytes(item.bytes)).font(.callout).monospacedDigit().foregroundStyle(.secondary)
-                    Button { model.reveal(item.path) } label: { Image(systemName: "magnifyingglass") }
+                    Button { model.reveal(item.path) } label: { Image(systemName: "magnifyingglass").accessibilityLabel("Reveal \((item.path as NSString).lastPathComponent) in Finder") }
                         .buttonStyle(.plain).foregroundStyle(.secondary).help("Reveal in Finder")
                 }
                 .padding(.vertical, 5)

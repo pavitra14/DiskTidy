@@ -109,7 +109,7 @@ struct SettingsView: View {
         group("About", symbol: "info.circle") {
             HStack {
                 Text("DiskTidy \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")").font(.callout)
-                Text("· MIT licensed · everything stays on this Mac").font(.callout).foregroundStyle(.secondary)
+                Text("MIT licensed. Everything stays on this Mac.").font(.callout).foregroundStyle(.secondary)
                 Spacer()
                 Link("GitHub", destination: URL(string: "https://github.com/pavitra14/DiskTidy")!)
             }
