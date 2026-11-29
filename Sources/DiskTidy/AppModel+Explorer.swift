@@ -40,6 +40,7 @@ extension AppModel {
         guard let id, let info = idx.scans(root: result.root).first(where: { $0.id == id }) else {
             showToast("The scan couldn't be saved.", isError: true); return
         }
+        explorerScope = scope
         adopt(scan: info, skipped: result.skipped)
         showToast("Measured \(formatBytes(result.totalBytes)) in \(result.fileCount.formatted()) files.")
     }
@@ -48,6 +49,7 @@ extension AppModel {
         guard let idx = index else { return }
         let all = idx.scans()
         guard let latest = all.first(where: { $0.variant == .full }) ?? all.first else { return }
+        explorerScope = latest.root == "/" ? .wholeDisk : (latest.root == env.home.path ? .home : .folder(latest.root))
         adopt(scan: latest, skipped: idx.skipped(scan: latest.id))
     }
 
@@ -80,8 +82,9 @@ extension AppModel {
         entriesGeneration += 1
         let gen = entriesGeneration
         let path = explorerPath, scanID = scan.id
+        let device = FolderListing.device(forScanRoot: scan.root)
         Task {
-            let result = await Task.detached { FolderListing.list(path: path, scan: scanID, index: idx) }.value
+            let result = await Task.detached { FolderListing.list(path: path, scan: scanID, index: idx, onlyDevice: device) }.value
             guard gen == self.entriesGeneration else { return }   // a newer navigation superseded this one
             withAnimation(.snappy(duration: 0.25)) {
                 self.explorerEntries = result.entries

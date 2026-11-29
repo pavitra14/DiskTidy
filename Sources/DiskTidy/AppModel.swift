@@ -101,6 +101,7 @@ final class AppModel {
 
     // Explorer
     var explorerScan: ScanInfo?
+    var explorerScope: ExplorerScanner.Scope = .home
     var explorerPath = ""
     var explorerEntries: [FolderEntry] = []
     var explorerTotal: Int64 = 0
@@ -227,10 +228,8 @@ final class AppModel {
         defer { isScanning = false; scanStatus = "" }
         refreshAccessState()
 
-        let env = self.env, rules = self.rules, th = thresholds, fda = fullDiskAccess
         scanStatus = "Checking known locations…"
-        let report = await Task.detached { CleanupScanner(env: env, rules: rules, thresholds: th, fullDiskAccess: fda).scan() }.value
-        applyReport(report)
+        await refreshSuggestions()
 
         scanStatus = "Measuring your home folder…"
         await takeBackgroundSnapshot()
@@ -242,6 +241,21 @@ final class AppModel {
             await runAutoCleanIfEnabled()
             postNotification()
         }
+    }
+
+    /// Re-runs only the cleanup suggestions (no home snapshot, no history point). Used after Undo.
+    func refreshSuggestions() async {
+        let env = self.env, rules = self.rules, th = thresholds, fda = fullDiskAccess
+        let report = await Task.detached { CleanupScanner(env: env, rules: rules, thresholds: th, fullDiskAccess: fda).scan() }.value
+        applyReport(report)
+    }
+
+    /// Folders outside the home folder the user has chosen to work in (a picked drive or folder, duplicate-search
+    /// roots). Never "/" itself. The safety policy still refuses these roots themselves.
+    var extraAllowedRoots: [String] {
+        var roots = dupeRoots.map(\.path)
+        if let r = explorerScan?.root, r != "/", !r.hasPrefix(env.home.path + "/"), r != env.home.path { roots.append(r) }
+        return roots
     }
 
     private func applyReport(_ report: ScanReport) {

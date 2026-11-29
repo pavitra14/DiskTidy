@@ -101,6 +101,12 @@ struct ExplorerHeader: View {
         Menu {
             Button("Home folder") { Task { await model.startExplore(.home) } }
             Button("Entire disk") { Task { await model.startExplore(.wholeDisk) } }
+            let drives = model.volumes.filter { !$0.isBoot }
+            if !drives.isEmpty {
+                Divider()
+                ForEach(drives) { v in Button("\(v.name) (\(formatBytes(v.total)))") { Task { await model.startExplore(.folder(v.path)) } } }
+                Divider()
+            }
             Button("Choose folder…") { Task { await model.chooseFolderAndExplore() } }
         } label: {
             Label(model.explorerScan == nil ? "Scan" : "Rescan", systemImage: "arrow.clockwise")
@@ -236,7 +242,7 @@ struct StaleNote: View {
             Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.secondary)
             Text("Items were restored since the last scan, so sizes may be off.").font(.caption).foregroundStyle(.secondary)
             Spacer()
-            Button("Rescan") { Task { await model.startExplore(.folder(model.explorerRoot)) } }.buttonStyle(.link).font(.caption)
+            Button("Rescan") { Task { await model.startExplore(model.explorerScope) } }.buttonStyle(.link).font(.caption)
         }
         .padding(10)
         .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10, style: .continuous))

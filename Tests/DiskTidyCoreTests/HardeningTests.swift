@@ -163,3 +163,106 @@ import Testing
         #expect(s?.items.map { ($0.path as NSString).lastPathComponent } == ["com.truly.gone"])
     }
 }
+
+
+// MARK: - Second review
+
+@Suite struct IndexRetentionTests {
+    func tiny(_ root: String = "/r") -> WalkResult {
+        WalkResult(root: root, dirs: [DirRecord(path: root, parent: "/", bytes: 1, files: 1)], topFiles: [], totalBytes: 1,
+                   fileCount: 1, skipped: [], duration: 0)
+    }
+
+    @Test func backgroundSnapshotsNeverEvictTheFullExplorerScan() throws {
+        let idx = try Index(url: nil)
+        let full = try idx.save(tiny(), started: Date(), finished: Date(), variant: .full)
+        for _ in 0..<(Index.keepScansPerRoot + 5) { try idx.save(tiny(), started: Date(), finished: Date(), variant: .background) }
+        let all = idx.scans(root: "/r")
+        #expect(all.contains { $0.id == full }, "the user's full scan must survive a stream of background scans")
+        #expect(all.filter { $0.variant == .background }.count == Index.keepScansPerRoot)
+        #expect(all.filter { $0.variant == .full }.count == 1)
+    }
+
+    @Test func baselineIsAboutAWeekOldNotTheLastClick() throws {
+        let idx = try Index(url: nil)
+        let now = Date()
+        func save(daysAgo: Double) throws {
+            try idx.save(tiny(), started: now, finished: now.addingTimeInterval(-daysAgo * 86_400), variant: .background)
+        }
+        try save(daysAgo: 10); try save(daysAgo: 3); try save(daysAgo: 0)
+        let pair = try #require(idx.comparablePair(root: "/r"))
+        #expect(abs(now.timeIntervalSince(pair.old.finished) / 86_400 - 10) < 0.01, "compares with last week, not 3 days ago")
+    }
+
+    @Test func fallsBackToTheOldestWhenNothingIsAWeekOld() throws {
+        let idx = try Index(url: nil)
+        let now = Date()
+        func save(daysAgo: Double) throws {
+            try idx.save(tiny(), started: now, finished: now.addingTimeInterval(-daysAgo * 86_400), variant: .background)
+        }
+        try save(daysAgo: 3); try save(daysAgo: 1); try save(daysAgo: 0)
+        let pair = try #require(idx.comparablePair(root: "/r"))
+        #expect(abs(now.timeIntervalSince(pair.old.finished) / 86_400 - 3) < 0.01)
+        #expect(pair.new.id > pair.old.id)
+    }
+}
+
+@Suite struct RunTimeoutTests {
+    func rule(_ argv: [String]) -> Rule {
+        var r = Rule(id: "slow", title: "slow", detail: "d", category: .devtools, risk: .safe, paths: ["~/Library/pnpm/store"],
+                     command: "c", autoClean: AutoCleanAction(kind: .run, argv: argv))
+        r.builtIn = true
+        return r
+    }
+
+    @Test func shellReportsWhyThereWasNoResult() {
+        if case .timedOut = Shell.runDetailed(["/bin/sleep", "5"], timeout: 1) {} else { Issue.record("expected timedOut") }
+        if case .notFound = Shell.runDetailed(["definitely-not-a-tool-xyz"]) {} else { Issue.record("expected notFound") }
+        if case .finished(let r) = Shell.runDetailed(["/usr/bin/true"]) { #expect(r.status == 0) } else { Issue.record("expected finished") }
+    }
+
+    @Test func autoCleanReportsATimeoutAsATimeoutNotALaunchFailure() {
+        let t = TempHome()
+        t.write("Library/pnpm/store/a.bin", bytes: 1000)
+        var cleaner = AutoCleaner(env: t.env, rules: [rule(["/bin/sleep", "5"])])
+        cleaner.runTimeout = 1
+        let out = cleaner.run(config: AutoCleanConfig(enabled: true, ruleIDs: ["slow"]), dryRun: false)
+        guard case .failed(let why) = out.first?.status else { Issue.record("expected failed, got \(String(describing: out.first?.status))"); return }
+        #expect(why.contains("timed out"), "\(why)")
+    }
+
+    @Test func autoCleanDefaultDeadlineIsMinutesNotSeconds() {
+        let t = TempHome()
+        #expect(AutoCleaner(env: t.env, rules: []).runTimeout >= 120)
+    }
+}
+
+@Suite struct WholeDiskListingTests {
+    @Test func childrenOnOtherVolumesAreNotSizedLive() throws {
+        let t = TempHome()
+        // The walker always records a scan root's direct children, so test one level down:
+        // mid/big is recorded (3 MB), mid/small is below the 1 MB threshold and is not.
+        t.write("mid/big/b.bin", bytes: 3 * MB)
+        t.write("mid/small/s.txt", bytes: 100)
+        let idx = try Index(url: nil)
+        let (_, id) = ExplorerScanner(env: t.env, fullDiskAccess: true).scan(.home, index: idx)
+        let scan = try #require(id)
+        let dev = try #require(FolderListing.device(forScanRoot: t.home.path))
+        let mid = t.home.appendingPathComponent("mid").path
+
+        let same = FolderListing.list(path: mid, scan: scan, index: idx, onlyDevice: dev).entries.map(\.name)
+        #expect(same.contains("small") && same.contains("big"), "on the scanned volume, small folders are sized live")
+
+        // Pretend everything lives on another volume (like /System when browsing "/").
+        let other = FolderListing.list(path: mid, scan: scan, index: idx, onlyDevice: dev &+ 1).entries.map(\.name)
+        #expect(other.contains("big"), "folders recorded in the scan are always shown")
+        #expect(!other.contains("small"), "unindexed folders on another volume must not be walked")
+    }
+
+    @Test func wholeDiskScansTheDataVolumeDevice() {
+        let d1 = FolderListing.device(forScanRoot: "/")
+        var st = stat()
+        lstat(ExplorerScanner.dataVolume, &st)
+        #expect(d1 == st.st_dev)
+    }
+}

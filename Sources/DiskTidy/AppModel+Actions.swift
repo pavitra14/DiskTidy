@@ -13,7 +13,7 @@ extension AppModel {
     func moveToTrash(_ paths: [String]) async {
         guard !paths.isEmpty else { return }
         let env = self.env
-        let policy = SafetyPolicy(env: env, allowedRoots: dupeRoots.map(\.path), scanRoot: explorerScan?.root)
+        let policy = SafetyPolicy(env: env, allowedRoots: extraAllowedRoots, scanRoot: explorerScan?.root)
         let trasher = Trasher(env: env, policy: policy)
         let urls = paths.map { URL(fileURLWithPath: $0) }
         let (done, failed) = await Task.detached { trasher.trash(urls) }.value
@@ -89,7 +89,7 @@ extension AppModel {
 
     func undo(_ records: [TrashRecord]) async {
         let env = self.env
-        let trasher = Trasher(env: env, policy: SafetyPolicy(env: env, allowedRoots: dupeRoots.map(\.path)))
+        let trasher = Trasher(env: env, policy: SafetyPolicy(env: env, allowedRoots: extraAllowedRoots))
         let failed = await Task.detached { () -> Int in
             var n = 0
             for r in records { do { try trasher.undo(r) } catch { n += 1 } }
@@ -99,7 +99,7 @@ extension AppModel {
         showToast(failed == 0 ? "Put \(records.count) item\(records.count == 1 ? "" : "s") back." :
                     "Restored \(records.count - failed); \(failed) couldn't be put back.", isError: failed > 0)
         explorerStale = explorerScan != nil
-        Task { await scan() }   // refresh suggestions to include what came back
+        Task { await refreshSuggestions() }   // suggestions only: no new home snapshot
     }
 
     func trashSelected(of s: Suggestion, paths: Set<String>) async {
@@ -177,7 +177,7 @@ extension AppModel {
     func replaceWithClones(_ g: DuplicateGroup) async {
         let keep = URL(fileURLWithPath: keepPath(for: g))
         let others = g.files.map { URL(fileURLWithPath: $0.path) }.filter { $0 != keep }
-        let policy = SafetyPolicy(env: env, allowedRoots: dupeRoots.map(\.path))
+        let policy = SafetyPolicy(env: env, allowedRoots: extraAllowedRoots)
         let (ok, failed) = await Task.detached { () -> (Int, [String]) in
             var ok = 0; var failed: [String] = []
             for o in others {

@@ -23,6 +23,8 @@ public struct AutoCleaner: Sendable {
     public var rules: [Rule]
     public var policy: SafetyPolicy
     public var walker: TreeScanner
+    /// Deadline for a `run` action, in seconds.
+    public var runTimeout: TimeInterval = 300
 
     public init(env: Env, rules: [Rule], policy: SafetyPolicy? = nil, walker: TreeScanner = FTSWalker()) {
         self.env = env
@@ -80,10 +82,18 @@ public struct AutoCleaner: Sendable {
             guard let argv = action.argv, let tool = argv.first else { return result(.skipped("no command")) }
             guard Shell.which(tool, home: env.home) != nil else { return result(.skipped("\(tool) is not installed")) }
             if dryRun { return result(.wouldRun, freed: before) }
-            guard let r = Shell.run(argv, home: env.home) else { return result(.failed("could not launch \(tool)")) }
-            let freed = max(0, before - size(of: rule))
-            log(rule, action: argv.joined(separator: " "), freed: freed, failures: r.status == 0 ? 0 : 1)
-            return r.status == 0 ? result(.done, freed: freed) : result(.failed("exit \(r.status)"), freed: freed)
+            // A real cleanup (brew cleanup, docker prune) can take minutes; probes get seconds, this gets five minutes.
+            switch Shell.runDetailed(argv, home: env.home, timeout: runTimeout) {
+            case .notFound: return result(.skipped("\(tool) is not installed"))
+            case .launchFailed: return result(.failed("could not launch \(tool)"))
+            case .timedOut:
+                log(rule, action: argv.joined(separator: " "), freed: 0, failures: 1)
+                return result(.failed("timed out after \(Int(runTimeout / 60)) minutes"))
+            case .finished(let r):
+                let freed = max(0, before - size(of: rule))
+                log(rule, action: argv.joined(separator: " "), freed: freed, failures: r.status == 0 ? 0 : 1)
+                return r.status == 0 ? result(.done, freed: freed) : result(.failed("exit \(r.status)"), freed: freed)
+            }
         }
     }
 

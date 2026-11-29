@@ -20,7 +20,7 @@ OmniDiskSweeper and DaisyDisk tell you *where* your space is. DiskTidy does that
 
 **Cleanup.** Finds things that are safe or worth clearing, ranked by size, safety and growth.
 
-- **40 built-in rules**: caches and logs, Xcode, Homebrew, npm, pnpm, Yarn, pip, uv, Conda, Gradle, Maven, Go, Cargo, CocoaPods, JetBrains, VS Code, Docker, Ollama, Hugging Face, LM Studio, Android emulators and more. Each is labelled **Safe**, **Review** or **Careful**.
+- **39 built-in rules**: caches and logs, Xcode, Homebrew, npm, pnpm, Yarn, pip, uv, Conda, Gradle, Maven, Go, Cargo, CocoaPods, JetBrains, VS Code, Docker, Ollama, Hugging Face, LM Studio, Android emulators and more. Each is labelled **Safe**, **Review** or **Careful**.
 - **Unused apps**, with the data they keep in `~/Library`. Moved to the Trash, so you can put them back.
 - **Leftovers from apps you already removed**, matched strictly and always sent to the Trash.
 - **Stale project folders**: `node_modules`, virtualenvs, Rust `target`, SwiftPM `.build` and `.next` in projects you haven't touched for 60 days.

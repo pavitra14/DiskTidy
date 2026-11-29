@@ -22,6 +22,11 @@ public enum Shell {
 
     public struct Result: Sendable { public var status: Int32; public var stdout: String }
 
+    public enum Outcome: Sendable {
+        case notFound, launchFailed, timedOut
+        case finished(Result)
+    }
+
     private final class Buffer: @unchecked Sendable {
         private var data = Data()
         private let lock = NSLock()
@@ -34,7 +39,14 @@ public enum Shell {
     /// seconds (it is terminated, then killed). A hung Docker daemon must never hang a scan.
     public static func run(_ argv: [String], home: URL = FileManager.default.homeDirectoryForCurrentUser,
                            timeout: TimeInterval = 20) -> Result? {
-        guard let first = argv.first, let exe = which(first, home: home) else { return nil }
+        if case .finished(let r) = runDetailed(argv, home: home, timeout: timeout) { return r }
+        return nil
+    }
+
+    /// Like `run`, but says *why* there was no result.
+    public static func runDetailed(_ argv: [String], home: URL = FileManager.default.homeDirectoryForCurrentUser,
+                                   timeout: TimeInterval = 20) -> Outcome {
+        guard let first = argv.first, let exe = which(first, home: home) else { return .notFound }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: exe)
         p.arguments = Array(argv.dropFirst())
@@ -60,18 +72,18 @@ public enum Shell {
         }
         do { try p.run() } catch {
             out.fileHandleForReading.readabilityHandler = nil
-            return nil
+            return .launchFailed
         }
 
         if done.wait(timeout: .now() + timeout) == .timedOut {
             p.terminate()
             if done.wait(timeout: .now() + 2) == .timedOut { kill(p.processIdentifier, SIGKILL); _ = done.wait(timeout: .now() + 2) }
             out.fileHandleForReading.readabilityHandler = nil
-            return nil
+            return .timedOut
         }
         out.fileHandleForReading.readabilityHandler = nil
         if let rest = try? out.fileHandleForReading.readToEnd() { buffer.append(rest) }
-        return Result(status: p.terminationStatus, stdout: String(decoding: buffer.take(), as: UTF8.self))
+        return .finished(Result(status: p.terminationStatus, stdout: String(decoding: buffer.take(), as: UTF8.self)))
     }
 
     /// Single-quote a string for a shell command line.

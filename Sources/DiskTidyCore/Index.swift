@@ -97,7 +97,7 @@ public final class Index: @unchecked Sendable {
         do {
             let scanID = try insertScan(r, started: started, finished: finished, variant: variant, fda: fullDiskAccess)
             try insertRows(r, scanID: scanID)
-            try prune(root: r.root)
+            try prune(root: r.root, variant: variant)
             try exec("COMMIT")
             return scanID
         } catch {
@@ -144,13 +144,15 @@ public final class Index: @unchecked Sendable {
         }
     }
 
-    private func prune(root: String) throws {
+    /// Keeps the newest few scans per root *and variant*, so a stream of background snapshots can never
+    /// push the user's full Explorer scan out of the index.
+    private func prune(root: String, variant: ScanVariant) throws {
         let st = try prepare("""
-            DELETE FROM scans WHERE root = ?1 AND id NOT IN
-            (SELECT id FROM scans WHERE root = ?1 ORDER BY id DESC LIMIT ?2)
+            DELETE FROM scans WHERE root = ?1 AND variant = ?3 AND id NOT IN
+            (SELECT id FROM scans WHERE root = ?1 AND variant = ?3 ORDER BY id DESC LIMIT ?2)
             """)
         defer { sqlite3_finalize(st) }
-        bind(st, 1, root); sqlite3_bind_int(st, 2, Int32(Self.keepScansPerRoot))
+        bind(st, 1, root); sqlite3_bind_int(st, 2, Int32(Self.keepScansPerRoot)); bind(st, 3, variant.rawValue)
         guard sqlite3_step(st) == SQLITE_DONE else { throw IndexError.sql(String(cString: sqlite3_errmsg(db))) }
     }
 
@@ -299,12 +301,16 @@ public final class Index: @unchecked Sendable {
         }
     }
 
-    /// The two most recent scans of `root` that can be compared: the latest, and the newest older scan
-    /// of the same variant.
-    public func comparablePair(root: String) -> (old: ScanInfo, new: ScanInfo)? {
-        let all = scans(root: root)
-        guard let latest = all.first, let previous = all.dropFirst().first(where: { $0.variant == latest.variant }) else { return nil }
-        return (previous, latest)
+    /// What to compare: the latest scan of `root` against the newest scan of the same variant that is at
+    /// least `minAgeDays` older, so "Scan now" twice doesn't compare you with a minute ago. If nothing is
+    /// that old yet, the oldest comparable scan is used.
+    public func comparablePair(root: String, minAgeDays: Double = 6) -> (old: ScanInfo, new: ScanInfo)? {
+        let all = scans(root: root)                         // newest first
+        guard let latest = all.first else { return nil }
+        let same = all.dropFirst().filter { $0.variant == latest.variant }
+        let threshold = latest.finished.addingTimeInterval(-minAgeDays * 86_400)
+        guard let baseline = same.first(where: { $0.finished <= threshold }) ?? same.last else { return nil }
+        return (baseline, latest)
     }
 
     // MARK: SQLite helpers
