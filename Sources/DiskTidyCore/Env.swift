@@ -1,4 +1,5 @@
 import Foundation
+import CoreServices
 
 /// Everything a scan needs to know about the machine. Tests build one that points at a temp
 /// folder with a fake clock, so no test ever touches the real home directory.
@@ -6,20 +7,31 @@ public struct Env: Sendable {
     public var home: URL
     public var applicationDirs: [URL]
     public var now: @Sendable () -> Date
+    /// Asks LaunchServices whether any app with this bundle id is registered anywhere on the Mac.
+    /// Tests default to "no", the real one is used by `Env.live`.
+    public var isRegistered: @Sendable (String) -> Bool
 
-    public init(home: URL, applicationDirs: [URL]? = nil, now: @escaping @Sendable () -> Date = { Date() }) {
+    public init(home: URL, applicationDirs: [URL]? = nil, now: @escaping @Sendable () -> Date = { Date() },
+                isRegistered: @escaping @Sendable (String) -> Bool = { _ in false }) {
         self.home = home
         self.applicationDirs = applicationDirs ?? [
             URL(fileURLWithPath: "/Applications"),
             home.appendingPathComponent("Applications"),
         ]
         self.now = now
+        self.isRegistered = isRegistered
     }
 
-    public static var live: Env { Env(home: FileManager.default.homeDirectoryForCurrentUser) }
+    public static var live: Env {
+        Env(home: FileManager.default.homeDirectoryForCurrentUser, isRegistered: { id in
+            guard let urls = LSCopyApplicationURLsForBundleIdentifier(id as CFString, nil)?.takeRetainedValue() as? [URL] else { return false }
+            return !urls.isEmpty
+        })
+    }
 
-    public var logDir: URL { home.appendingPathComponent("Library/Logs/DiskTidy") }
     public var supportDir: URL { home.appendingPathComponent("Library/Application Support/DiskTidy") }
+    /// Under Application Support, not ~/Library/Logs: the "User logs" cleanup would otherwise delete our own action log.
+    public var logDir: URL { supportDir.appendingPathComponent("logs") }
     public var userRulesDir: URL { supportDir.appendingPathComponent("rules.d") }
 
     public func path(_ relative: String) -> String { home.appendingPathComponent(relative).path }

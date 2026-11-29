@@ -29,8 +29,8 @@ public struct WalkOptions: Sendable {
     public var topFiles = 500
     /// Folders smaller than this are not recorded individually (they still count toward their parents).
     public var minDirBytes: Int64 = 1 << 20
-    /// Absolute folder paths to skip (reported back as skipped).
-    public var skip: Set<String> = []
+    /// Absolute folder paths to skip, each with the reason reported back (e.g. "needs Full Disk Access").
+    public var skip: [String: String] = [:]
     public var crossVolumes = false
     public init() {}
 }
@@ -178,9 +178,9 @@ public final class FTSWalker: TreeScanner, @unchecked Sendable {
             case FTS_D:
                 let p = String(cString: ent.pointee.fts_path)
                 current = p
-                if options.skip.contains(p) {
+                if let reason = options.skip[p] {
                     fts_set(fts, ent, FTS_SKIP)
-                    out.skipped.append(SkippedPath(path: p, reason: "needs Full Disk Access"))
+                    out.skipped.append(SkippedPath(path: p, reason: reason))
                 }
                 stackBytes[level] = ent.pointee.fts_statp.map { Int64($0.pointee.st_blocks) * 512 } ?? 0
                 stackFiles[level] = 0

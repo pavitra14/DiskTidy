@@ -51,26 +51,39 @@ public struct CleanupScanner: Sendable {
     public var rules: [Rule]
     public var thresholds: Thresholds
     public var walker: TreeScanner
+    /// Without Full Disk Access, protected folders (other apps' containers, Mail…) are not read at all:
+    /// doing so from a background scan would pop a privacy prompt. They're reported as skipped.
+    public var fullDiskAccess: Bool
 
-    public init(env: Env, rules: [Rule], thresholds: Thresholds = Thresholds(), walker: TreeScanner = FTSWalker()) {
+    public init(env: Env, rules: [Rule], thresholds: Thresholds = Thresholds(), walker: TreeScanner = FTSWalker(),
+                fullDiskAccess: Bool = FullDiskAccess.isGranted()) {
         self.env = env; self.rules = rules; self.thresholds = thresholds; self.walker = walker
+        self.fullDiskAccess = fullDiskAccess
     }
 
     public func scan() -> ScanReport {
         let start = Date()
-        var out = ruleSuggestions()
+        var skipped: [SkippedPath] = []
+        var out = ruleSuggestions(skipped: &skipped)
         out += unusedApps()
         if let o = orphanedLeftovers() { out.append(o) }
         out += downloads()
         out += staleProjects()
         out += timeMachineSnapshots()
         out.sort { $0.score > $1.score }
-        return ScanReport(suggestions: out, skipped: [], duration: Date().timeIntervalSince(start))
+        return ScanReport(suggestions: out, skipped: skipped, duration: Date().timeIntervalSince(start))
     }
 
     // MARK: Rules
 
     func ruleSuggestions() -> [Suggestion] {
+        var ignored: [SkippedPath] = []
+        return ruleSuggestions(skipped: &ignored)
+    }
+
+    func ruleSuggestions(skipped: inout [SkippedPath]) -> [Suggestion] {
+        let protectedRoots = WalkOptions.protectedFolders(env: env)
+        func isProtected(_ p: String) -> Bool { protectedRoots.contains { p == $0 || p.hasPrefix($0 + "/") } }
         // Expand each rule's paths once.
         var expanded: [String: [String]] = [:]
         for rule in rules {
@@ -80,6 +93,13 @@ public struct CleanupScanner: Sendable {
         }
         var pathSet = Set<String>()
         for list in expanded.values { pathSet.formUnion(list) }
+        // Don't walk protected folders without Full Disk Access; remember them so the UI can say so.
+        var blocked = Set<String>()
+        if !fullDiskAccess {
+            for p in pathSet where isProtected(p) && FileManager.default.fileExists(atPath: p) { blocked.insert(p) }
+            pathSet.subtract(blocked)
+            for p in blocked.sorted() { skipped.append(SkippedPath(path: p, reason: "needs Full Disk Access")) }
+        }
         let allPaths: [String] = Array(pathSet)
 
         // Size every distinct path once, in parallel.
@@ -115,6 +135,8 @@ public struct CleanupScanner: Sendable {
                 }
                 if rule.probe != nil { estimated = true }
             }
+            // A rule whose folder we weren't allowed to read has no size to report.
+            if probeByID[rule.id] == nil, !mine.isEmpty, mine.allSatisfy({ blocked.contains($0) }) { continue }
             let floor: Int64 = rule.minBytes ?? thresholds.minSuggestionBytes
             if bytes < floor { continue }
             out.append(Suggestion(id: rule.id, title: rule.title, detail: rule.detail, command: rule.command,
@@ -247,7 +269,7 @@ public struct CleanupScanner: Sendable {
         let range = NSRange(base.startIndex..., in: base)
         if Self.bundleIDPattern.firstMatch(in: base, range: range) == nil { return false }
         if base.lowercased().hasPrefix("com.apple.") { return false }
-        if installed.contains(base) { return false }
+        if installed.contains(base) || env.isRegistered(base) { return false }
         if vendors.contains(vendor(of: base)) { return false }
         for id in installed {
             if base.hasPrefix(id + ".") || id.hasPrefix(base + ".") { return false }

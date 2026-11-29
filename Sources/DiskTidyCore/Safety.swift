@@ -67,6 +67,14 @@ public struct SafetyPolicy: Sendable {
             throw Violation.protectedPath(resolved)
         }
 
+        // Everything directly inside ~/Library (Application Support, Preferences, Caches, Containers…)
+        // is a whole category, not an item. Only their contents can be removed.
+        if parent == h("Library") || resolved == "/Applications/Utilities" { throw Violation.protectedPath(resolved) }
+        // Apple's own apps are part of the system, wherever they sit.
+        if let id = Self.appBundleID(at: resolved), id.lowercased().hasPrefix("com.apple.") {
+            throw Violation.protectedPath(resolved)
+        }
+
         let roots = [home, "/Applications"] + allowedRoots
         guard roots.contains(where: { resolved.hasPrefix($0 + "/") }) else {
             throw Violation.outsideAllowedArea(resolved)
@@ -75,6 +83,13 @@ public struct SafetyPolicy: Sendable {
     }
 
     public func isAllowed(_ url: URL) -> Bool { (try? check(url)) != nil }
+
+    /// The bundle id of an `.app` at `path`, or nil if it isn't an app bundle.
+    static func appBundleID(at path: String) -> String? {
+        guard path.hasSuffix(".app") else { return nil }
+        let plist = NSDictionary(contentsOfFile: path + "/Contents/Info.plist")
+        return plist?["CFBundleIdentifier"] as? String
+    }
 }
 
 public struct TrashRecord: Codable, Hashable, Sendable, Identifiable {

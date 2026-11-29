@@ -78,7 +78,7 @@ import Testing
         let root = t.mkdir("skiptree")
         t.write("keep/a.bin", bytes: 2 * MB, in: root)
         t.write("secret/b.bin", bytes: 6 * MB, in: root)
-        var o = WalkOptions(); o.skip = [root.appendingPathComponent("secret").path]
+        var o = WalkOptions(); o.skip = [root.appendingPathComponent("secret").path: "needs Full Disk Access"]
         let r = FTSWalker().scan(root: root, options: o, progress: nil)
         #expect(r.totalBytes < 4 * Int64(MB))
         #expect(r.skipped.contains { $0.path.hasSuffix("secret") })

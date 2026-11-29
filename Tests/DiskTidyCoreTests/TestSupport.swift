@@ -52,8 +52,8 @@ final class TempHome {
 
     /// Creates `Name.app` with an Info.plist declaring `bundleID`, padded to `bytes`.
     @discardableResult
-    func app(_ name: String, bundleID: String, bytes: Int = 0, ageDays: Double? = nil) -> URL {
-        let app = apps.appendingPathComponent("\(name).app", isDirectory: true)
+    func app(_ name: String, bundleID: String, bytes: Int = 0, ageDays: Double? = nil, in dir: URL? = nil) -> URL {
+        let app = (dir ?? apps).appendingPathComponent("\(name).app", isDirectory: true)
         let plist: [String: Any] = ["CFBundleIdentifier": bundleID, "CFBundleName": name]
         let contents = app.appendingPathComponent("Contents", isDirectory: true)
         try! FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)

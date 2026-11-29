@@ -70,10 +70,12 @@ public struct SystemDataAnalyzer: Sendable {
     public var walker: TreeScanner
     /// The per-user temp folder's parent (`/var/folders/xx/yyyy`). Injectable for tests.
     public var tempRoot: String
+    public var fullDiskAccess: Bool
 
     public init(env: Env, walker: TreeScanner = FTSWalker(),
-                tempRoot: String = (NSTemporaryDirectory() as NSString).deletingLastPathComponent) {
-        self.env = env; self.walker = walker; self.tempRoot = tempRoot
+                tempRoot: String = (NSTemporaryDirectory() as NSString).deletingLastPathComponent,
+                fullDiskAccess: Bool = FullDiskAccess.isGranted()) {
+        self.env = env; self.walker = walker; self.tempRoot = tempRoot; self.fullDiskAccess = fullDiskAccess
     }
 
     public func analyze() -> SystemDataReport {
@@ -91,6 +93,7 @@ public struct SystemDataAnalyzer: Sendable {
             ("docker", "Docker", "Docker Desktop's disk image and data.", ["~/Library/Containers/com.docker.docker"]),
         ]
         var items: [SystemDataItem] = []
+        let protected = WalkOptions.protectedFolders(env: env)
         for s in spec {
             var total: Int64 = 0
             var existing = false
@@ -98,7 +101,10 @@ public struct SystemDataAnalyzer: Sendable {
             for raw in s.paths {
                 for p in env.expand(raw) where FileManager.default.fileExists(atPath: p) {
                     existing = true
-                    if access(p, R_OK) != 0 { blocked = true; continue }
+                    // Another app's container or the user's Mail: reading it from here would pop a privacy
+                    // prompt, so without Full Disk Access we say so instead of looking.
+                    let isProtected = protected.contains { p == $0 || p.hasPrefix($0 + "/") }
+                    if (isProtected && !fullDiskAccess) || access(p, R_OK) != 0 { blocked = true; continue }
                     total += walker.size(of: p)
                 }
             }
@@ -144,20 +150,26 @@ public struct ExplorerScanner: Sendable {
     /// Walks the scope, rewrites Data-volume paths back to the paths users know, and optionally
     /// stores the result in the index. "Entire disk" walks `/System/Volumes/Data` directly because
     /// `FTS_XDEV` from `/` would stop at the firmlinks.
-    public func scan(_ scope: Scope, index: Index?, progress: (@Sendable (WalkProgress) -> Void)? = nil)
-        -> (result: WalkResult, scanID: Int64?) {
+    public func scan(_ scope: Scope, variant: ScanVariant = .full, index: Index?,
+                     progress: (@Sendable (WalkProgress) -> Void)? = nil) -> (result: WalkResult, scanID: Int64?) {
         var options = WalkOptions()
         let walkRoot = scope == .wholeDisk ? Self.dataVolume : rootPath(for: scope)
-        if !fullDiskAccess {
-            var skip = WalkOptions.protectedFolders(env: env)
-            if scope == .wholeDisk { skip.formUnion(skip.map { Self.dataVolume + $0 }) }
-            options.skip = skip
+        func addSkips(_ paths: [String], reason: String) {
+            for p in paths {
+                options.skip[p] = reason
+                if scope == .wholeDisk { options.skip[Self.dataVolume + p] = reason }
+            }
+        }
+        if !fullDiskAccess { addSkips(Array(WalkOptions.protectedFolders(env: env)), reason: "needs Full Disk Access") }
+        // The weekly scan runs unattended, so it must not wander into folders that trigger privacy prompts.
+        if variant == .background {
+            addSkips([env.path("Desktop"), env.path("Documents")], reason: "not part of the background scan")
         }
         let started = env.now()
         var result = walker.scan(root: URL(fileURLWithPath: walkRoot), options: options, progress: progress)
         if scope == .wholeDisk { result = Self.remap(result, stripping: Self.dataVolume) }
         if result.skipped.count > 2000 { result.skipped = Array(result.skipped.prefix(2000)) }
-        let id = try? index?.save(result, started: started, finished: env.now())
+        let id = try? index?.save(result, started: started, finished: env.now(), variant: variant, fullDiskAccess: fullDiskAccess)
         return (result, id)
     }
 

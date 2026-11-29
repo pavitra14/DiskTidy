@@ -22,24 +22,56 @@ public enum Shell {
 
     public struct Result: Sendable { public var status: Int32; public var stdout: String }
 
-    /// Runs `argv[0]` (resolved through `searchPath`) and captures stdout. Returns nil if the tool
-    /// is missing or fails to launch. Output is read concurrently so a chatty tool can't deadlock.
-    public static func run(_ argv: [String], home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Result? {
+    private final class Buffer: @unchecked Sendable {
+        private var data = Data()
+        private let lock = NSLock()
+        func append(_ d: Data) { lock.lock(); data.append(d); lock.unlock() }
+        func take() -> Data { lock.lock(); defer { lock.unlock() }; return data }
+    }
+
+    /// Runs `argv[0]` (resolved through `searchPath`) and captures stdout.
+    /// Returns nil if the tool is missing, fails to launch, or doesn't finish within `timeout`
+    /// seconds (it is terminated, then killed). A hung Docker daemon must never hang a scan.
+    public static func run(_ argv: [String], home: URL = FileManager.default.homeDirectoryForCurrentUser,
+                           timeout: TimeInterval = 20) -> Result? {
         guard let first = argv.first, let exe = which(first, home: home) else { return nil }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: exe)
         p.arguments = Array(argv.dropFirst())
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = searchPath(home: home).joined(separator: ":")
+        // DiskTidy is local-only: keep the tools it calls from phoning home or updating themselves.
+        env["HOMEBREW_NO_AUTO_UPDATE"] = "1"
+        env["HOMEBREW_NO_ANALYTICS"] = "1"
+        env["HOMEBREW_NO_INSTALL_CLEANUP"] = "1"
+        env["NO_COLOR"] = "1"
         p.environment = env
         let out = Pipe()
         p.standardOutput = out
         p.standardError = FileHandle.nullDevice
         p.standardInput = FileHandle.nullDevice
-        do { try p.run() } catch { return nil }
-        let data = out.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
-        return Result(status: p.terminationStatus, stdout: String(decoding: data, as: UTF8.self))
+
+        let buffer = Buffer()
+        let done = DispatchSemaphore(value: 0)
+        p.terminationHandler = { _ in done.signal() }
+        out.fileHandleForReading.readabilityHandler = { h in
+            let d = h.availableData
+            if !d.isEmpty { buffer.append(d) }
+        }
+        do { try p.run() } catch {
+            out.fileHandleForReading.readabilityHandler = nil
+            return nil
+        }
+
+        if done.wait(timeout: .now() + timeout) == .timedOut {
+            p.terminate()
+            if done.wait(timeout: .now() + 2) == .timedOut { kill(p.processIdentifier, SIGKILL); _ = done.wait(timeout: .now() + 2) }
+            out.fileHandleForReading.readabilityHandler = nil
+            return nil
+        }
+        out.fileHandleForReading.readabilityHandler = nil
+        if let rest = try? out.fileHandleForReading.readToEnd() { buffer.append(rest) }
+        return Result(status: p.terminationStatus, stdout: String(decoding: buffer.take(), as: UTF8.self))
     }
 
     /// Single-quote a string for a shell command line.

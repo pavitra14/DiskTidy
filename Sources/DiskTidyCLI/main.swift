@@ -44,7 +44,7 @@ let usage = """
 disktidy-cli: disk usage and cleanup suggestions (local only)
 
   scan [--json]                        ranked cleanup suggestions
-  explore [home|disk|<path>] [--top N] [--files N]
+  explore [home|disk|<path>] [--top N] [--files N] [--background]
                                        measure a folder tree, save it, list the biggest folders and files
   large [--min MB] [--older DAYS] [--limit N]
                                        largest files from the latest saved scan
@@ -82,8 +82,9 @@ case "explore":
     let nFiles = Int(option("--files") ?? "") ?? 0
     let target = args.first ?? "home"
     let scope: ExplorerScanner.Scope = target == "home" ? .home : target == "disk" ? .wholeDisk : .folder(URL(fileURLWithPath: target).standardizedFileURL.path)
+    let variant: ScanVariant = flag("--background") ? .background : .full
     let explorer = ExplorerScanner(env: env)
-    let (r, id) = explorer.scan(scope, index: indexOrNil())
+    let (r, id) = explorer.scan(scope, variant: variant, index: indexOrNil())
     let kids = r.dirs.filter { $0.parent == r.root && $0.path != r.root }.sorted { $0.bytes > $1.bytes }.prefix(top)
     if wantsJSON {
         emitJSON(["root": r.root, "totalBytes": r.totalBytes, "files": r.fileCount, "seconds": r.duration,
@@ -119,13 +120,14 @@ case "diff":
     let target = args.first ?? "home"
     let root = target == "home" ? env.home.path : target == "disk" ? "/" : URL(fileURLWithPath: target).standardizedFileURL.path
     guard let idx = indexOrNil() else { fail("Cannot open the index") }
-    let scans = idx.scans(root: root)
-    guard scans.count >= 2 else { fail("Need two saved scans of \(root). Run explore twice.") }
-    let changes = idx.changes(old: scans[1].id, new: scans[0].id)
+    guard let pair = idx.comparablePair(root: root) else {
+        fail("Need two saved scans of the same kind for \(root). Run explore twice (both with or both without --background).")
+    }
+    let changes = idx.changes(old: pair.old.id, new: pair.new.id)
     if wantsJSON {
         emitJSON(changes.map { ["path": $0.path, "old": $0.oldBytes, "new": $0.newBytes, "delta": $0.delta] })
     } else {
-        print("Changes since \(scans[1].finished.formatted()):")
+        print("Changes since \(pair.old.finished.formatted()):")
         for c in changes { print("  \(pad((c.delta >= 0 ? "+" : "−") + formatBytes(abs(c.delta)), 11)) \(env.abbreviate(c.path))") }
         if changes.isEmpty { print("  nothing changed by 10 MB or more") }
     }
