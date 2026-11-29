@@ -1,5 +1,4 @@
 import SwiftUI
-import Charts
 import DiskTidyCore
 
 struct CleanupView: View {
@@ -7,66 +6,78 @@ struct CleanupView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HeroCard(model: model)
-                if !model.fullDiskAccess { AccessBanner() }
-                CategoryChips(model: model)
-                SuggestionList(model: model)
+            VStack(alignment: .leading, spacing: 26) {
+                CleanupHeader(model: model)
+                if !model.fullDiskAccess { AccessNote() }
+                SuggestionLists(model: model)
                 CleanupFooter(model: model)
             }
-            .padding(24)
-            .frame(maxWidth: 860)
+            .padding(.horizontal, 32)
+            .padding(.vertical, 28)
+            .frame(maxWidth: 820)
             .frame(maxWidth: .infinity)
         }
         .scrollContentBackground(.hidden)
     }
 }
 
-// MARK: - Hero
+// MARK: - Header: one sentence, one bar
 
-struct HeroCard: View {
+struct CleanupHeader: View {
     @Bindable var model: AppModel
 
-    private var usedFraction: Double { model.disk.total > 0 ? Double(model.disk.used) / Double(model.disk.total) : 0 }
-    private var reclaimFraction: Double { model.disk.total > 0 ? Double(model.totalReclaimable) / Double(model.disk.total) : 0 }
-
     var body: some View {
-        Card(padding: 20) {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 22) {
-                    ring
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(model.totalReclaimable > 0 ? formatBytes(model.totalReclaimable) : "All tidy")
-                            .font(.system(size: 46, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                            .animation(.spring(duration: 0.6), value: model.totalReclaimable)
-                        Text(subtitle).font(.callout).foregroundStyle(.secondary)
-                        actions.padding(.top, 4)
-                    }
-                    Spacer(minLength: 0)
-                }
-                if model.history.count >= 2 { TrendStrip(model: model) }
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                headline
+                Text(subline).font(.callout).foregroundStyle(.secondary)
             }
+            StorageBar(total: model.disk.total, used: model.disk.used, clearable: model.clearableSegments,
+                       highlighted: model.hoveredSuggestionID, height: 12)
+            legend
+            actions.padding(.top, 2)
         }
     }
 
-    private var subtitle: String {
-        if model.totalReclaimable == 0 { return model.lastScan == nil ? "Run a scan to see what you can clear." : "Nothing worth clearing right now." }
+    /// One sentence, not a metric card: the number carries the weight, the rest of the sentence is quiet.
+    private var headline: some View {
+        Group {
+            if model.totalReclaimable > 0 {
+                Text(formatBytes(model.totalReclaimable)).fontWeight(.semibold)
+                    + Text(" can be cleared safely").fontWeight(.regular).foregroundColor(.secondary)
+            } else {
+                Text(model.lastScan == nil ? "Scan to see what you can clear" : "Nothing worth clearing right now").fontWeight(.semibold)
+            }
+        }
+        .font(.system(size: 34))
+        .monospacedDigit()
+        .contentTransition(.numericText())
+        .animation(.easeOut(duration: 0.5), value: model.totalReclaimable)
+    }
+
+    private var subline: String {
         let more = model.totalFound - model.totalReclaimable
-        return more > 0 ? "can be cleared safely · \(formatBytes(more)) more to review" : "can be cleared safely"
+        var parts: [String] = []
+        if more > 0 { parts.append("\(formatBytes(more)) more is worth a look.") }
+        if let t = model.trendText { parts.append(t + ".") }
+        return parts.isEmpty ? "Last scan \(relativeDate(model.lastScan))." : parts.joined(separator: " ")
     }
 
-    private var ring: some View {
-        ZStack {
-            DiskRing(used: usedFraction, reclaimable: reclaimFraction, lineWidth: 14)
-            VStack(spacing: 0) {
-                Text(formatBytes(model.disk.free)).font(.system(.title3, design: .rounded).weight(.semibold)).monospacedDigit()
-                Text("free").font(.caption).foregroundStyle(.secondary)
-            }
+    private var legend: some View {
+        HStack(spacing: 18) {
+            key(.primary.opacity(0.30), "In use", model.disk.used - model.totalReclaimable)
+            key(Theme.teal, "Can be cleared", model.totalReclaimable)
+            key(.primary.opacity(0.12), "Free", model.disk.free)
         }
-        .frame(width: 124, height: 124)
-        .help("\(formatBytes(model.disk.used)) used of \(formatBytes(model.disk.total))")
+        .font(.caption)
+    }
+
+    private func key(_ color: Color, _ title: String, _ bytes: Int64) -> some View {
+        HStack(spacing: 6) {
+            RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 9, height: 9)
+            Text(title).foregroundStyle(.secondary)
+            Text(formatBytes(max(bytes, 0))).monospacedDigit()
+        }
     }
 
     private var actions: some View {
@@ -75,123 +86,109 @@ struct HeroCard: View {
                 if model.isScanning { ProgressView().controlSize(.small).padding(.trailing, 2) }
                 Text(model.isScanning ? "Scanning…" : "Scan now")
             }
-            .buttonStyle(.softProminent)
+            .buttonStyle(.borderedProminent).tint(Theme.accent)
             .disabled(model.isScanning)
+            .keyboardShortcut("r")
             if !model.safeSuggestions.filter({ $0.items.isEmpty }).isEmpty {
-                Button("Run all safe…") { model.runAllSafe() }.buttonStyle(.soft)
-                Button("Copy commands") { model.copyAllSafe() }.buttonStyle(.soft)
+                Button("Run all safe…") { model.runAllSafe() }.buttonStyle(.bordered)
+                Button("Copy commands") { model.copyAllSafe() }.buttonStyle(.bordered)
             }
         }
+        .controlSize(.regular)
     }
 }
 
-struct TrendStrip: View {
-    let model: AppModel
-
+struct AccessNote: View {
     var body: some View {
-        HStack(alignment: .center, spacing: 16) {
-            Chart(model.history) { p in
-                AreaMark(x: .value("Date", p.date), y: .value("Free", Double(p.free) / 1e9))
-                    .foregroundStyle(Theme.accentGradient.opacity(0.18))
-                LineMark(x: .value("Date", p.date), y: .value("Free", Double(p.free) / 1e9))
-                    .foregroundStyle(Theme.teal)
-                    .interpolationMethod(.monotone)
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "lock.shield").foregroundStyle(.secondary)
+            Text("Mail, Messages and other apps' data need Full Disk Access. Until you allow it they're skipped, never counted as empty.")
+                .font(.callout).foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            Button("Open Settings") {
+                if let url = URL(string: FullDiskAccess.settingsURL) { NSWorkspace.shared.open(url) }
             }
-            .chartYScale(domain: .automatic(includesZero: false))
-            .chartXAxis(.hidden)
-            .chartYAxis(.hidden)
-            .frame(height: 44)
-            VStack(alignment: .leading, spacing: 3) {
-                if let t = model.trendText { Text(t).font(.caption).foregroundStyle(.secondary) }
-                if let g = model.fastestGrower, let growth = g.growth {
-                    Text("Fastest growing: \(g.title) (+\(formatBytes(growth)))").font(.caption).foregroundStyle(Theme.color(for: .review))
-                }
-            }
-            .frame(maxWidth: 300, alignment: .leading)
+            .buttonStyle(.bordered).controlSize(.small)
         }
     }
 }
 
-// MARK: - Banners and filters
+// MARK: - The list: grouped, not tagged
 
-struct AccessBanner: View {
-    var body: some View {
-        Card(padding: 12) {
-            HStack(spacing: 12) {
-                IconTile(symbol: "lock.shield", color: Theme.color(for: .review), size: 34)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Some folders aren't included").font(.callout.weight(.semibold))
-                    Text("macOS keeps Mail, Messages, other apps' containers and more behind Full Disk Access. Without it those are skipped, never counted as empty.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
-                Button("Open Settings") {
-                    if let url = URL(string: FullDiskAccess.settingsURL) { NSWorkspace.shared.open(url) }
-                }
-                .buttonStyle(.soft)
-            }
-        }
-    }
-}
-
-struct CategoryChips: View {
+struct SuggestionLists: View {
     @Bindable var model: AppModel
+    @State private var showRiskHelp = false
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                chip(title: "All", symbol: "square.stack", color: Theme.teal, count: model.suggestions.count,
-                     bytes: model.totalFound, selected: model.categoryFilter == nil) { model.categoryFilter = nil }
+        VStack(alignment: .leading, spacing: 22) {
+            if model.visibleSuggestions.isEmpty {
+                empty
+            } else {
+                toolbar
+                if model.categoryFilter != nil {
+                    group("Results", model.visibleSuggestions)
+                } else {
+                    if !model.startHere.isEmpty { group("Start here", model.startHere) }
+                    if !model.moreToReview.isEmpty { group("More to review", model.moreToReview) }
+                }
+            }
+        }
+    }
+
+    private var empty: some View {
+        EmptyState(symbol: model.isScanning ? "magnifyingglass" : "checkmark.seal",
+                   title: model.isScanning ? "Scanning" : (model.lastScan == nil ? "Nothing scanned yet" : "Nothing to clean here"),
+                   message: model.isScanning ? model.scanStatus : "Run a scan and DiskTidy ranks what you can safely clear.",
+                   actionTitle: model.isScanning || model.lastScan != nil ? nil : "Scan now",
+                   action: { Task { await model.scan() } })
+            .frame(minHeight: 220)
+    }
+
+    private var toolbar: some View {
+        HStack(spacing: 14) {
+            Spacer()
+            Button { showRiskHelp.toggle() } label: { Label("What do these labels mean?", systemImage: "questionmark.circle") }
+                .buttonStyle(.plain).foregroundStyle(.secondary).font(.callout)
+                .popover(isPresented: $showRiskHelp, arrowEdge: .bottom) { RiskHelp() }
+            Menu {
+                Button("All categories") { model.categoryFilter = nil }
+                Divider()
                 ForEach(model.categoryTotals, id: \.category) { t in
-                    chip(title: t.category.label, symbol: t.category.symbol, color: Theme.color(for: t.category),
-                         count: t.count, bytes: t.bytes, selected: model.categoryFilter == t.category) {
-                        model.categoryFilter = model.categoryFilter == t.category ? nil : t.category
-                    }
+                    Button("\(t.category.label) (\(formatBytes(t.bytes)))") { model.categoryFilter = t.category }
                 }
+            } label: {
+                Label(model.categoryFilter?.label ?? "All categories", systemImage: "line.3.horizontal.decrease")
             }
-            .padding(.vertical, 2)
+            .menuStyle(.borderlessButton).fixedSize()
         }
     }
 
-    private func chip(title: String, symbol: String, color: Color, count: Int, bytes: Int64, selected: Bool,
-                      action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: symbol).font(.caption.weight(.semibold)).foregroundStyle(selected ? Color.white : color)
-                Text(title).font(.callout.weight(.medium))
-                Text(formatBytes(bytes)).font(.caption).monospacedDigit().opacity(0.7)
+    private func group(_ title: String, _ items: [Suggestion]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.headline)
+                Spacer()
+                Text(formatBytes(items.reduce(0) { $0 + $1.bytes })).font(.callout).foregroundStyle(.secondary).monospacedDigit()
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .foregroundStyle(selected ? Color.white : Color.primary)
-            .background(selected ? AnyShapeStyle(color.gradient) : AnyShapeStyle(Color.primary.opacity(0.06)), in: Capsule())
+            .padding(.bottom, 8)
+            Divider()
+            ForEach(items) { s in SuggestionRow(model: model, s: s) }
         }
-        .buttonStyle(.plain)
-        .animation(.spring(duration: 0.25), value: selected)
     }
 }
 
-// MARK: - List
-
-struct SuggestionList: View {
-    @Bindable var model: AppModel
-
+struct RiskHelp: View {
     var body: some View {
-        if model.visibleSuggestions.isEmpty {
-            EmptyState(symbol: model.isScanning ? "magnifyingglass" : "checkmark.seal",
-                       title: model.isScanning ? "Scanning…" : (model.lastScan == nil ? "Nothing scanned yet" : "Nothing to clean here"),
-                       message: model.isScanning ? model.scanStatus : "Run a scan and DiskTidy will rank what you can safely clear.",
-                       actionTitle: model.isScanning || model.lastScan != nil ? nil : "Scan now",
-                       action: { Task { await model.scan() } })
-                .frame(minHeight: 220)
-        } else {
-            LazyVStack(spacing: 10) {
-                ForEach(model.visibleSuggestions) { s in
-                    SuggestionCard(model: model, s: s, recommended: model.recommendedIDs.contains(s.id))
-                        .transition(.opacity.combined(with: .scale(scale: 0.98)))
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(Risk.allCases, id: \.self) { r in
+                VStack(alignment: .leading, spacing: 2) {
+                    RiskLabel(risk: r)
+                    Text(r.meaning).font(.callout)
                 }
             }
         }
+        .padding(16)
+        .frame(width: 280, alignment: .leading)
     }
 }
 
@@ -199,72 +196,68 @@ struct CleanupFooter: View {
     let model: AppModel
 
     var body: some View {
-        HStack(spacing: 14) {
+        VStack(alignment: .leading, spacing: 4) {
             if model.hiddenCount > 0 {
-                Button("\(model.hiddenCount) hidden · show again") { model.resetHidden() }.buttonStyle(.link)
+                Button("\(model.hiddenCount) hidden. Show again") { model.resetHidden() }.buttonStyle(.link)
             }
             if !model.scanSkipped.isEmpty {
-                Text("\(model.scanSkipped.count) folder\(model.scanSkipped.count == 1 ? "" : "s") not scanned (no access)")
-                    .foregroundStyle(.secondary)
+                Text("\(model.scanSkipped.count) folder\(model.scanSkipped.count == 1 ? " wasn't" : "s weren't") scanned (no access).")
             }
-            Spacer()
-            Text("Last scan \(relativeDate(model.lastScan))").foregroundStyle(.secondary)
+            Text("Last scan \(relativeDate(model.lastScan)). Next scan \(model.nextScan.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "when you open the app").")
         }
         .font(.caption)
+        .foregroundStyle(.secondary)
     }
 }
 
-// MARK: - Suggestion card
+// MARK: - Row
 
-struct SuggestionCard: View {
+struct SuggestionRow: View {
     let model: AppModel
     let s: Suggestion
-    let recommended: Bool
     @State private var expanded = false
     @State private var copied = false
     @State private var selection: Set<String> = []
     @State private var hovering = false
 
     var body: some View {
-        Card(padding: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                header
-                if expanded { details.transition(.opacity.combined(with: .move(edge: .top))) }
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            if expanded { details }
+            Divider()
         }
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .strokeBorder(Theme.color(for: s.category).opacity(hovering || expanded ? 0.35 : 0)))
-        .onHover { hovering = $0 }
-        .animation(.spring(duration: 0.3), value: expanded)
+        .background(expanded ? Color.primary.opacity(0.035) : (hovering ? Color.primary.opacity(0.025) : .clear))
+        .onHover { inside in
+            hovering = inside
+            if inside { model.hoveredSuggestionID = s.id } else if model.hoveredSuggestionID == s.id { model.hoveredSuggestionID = nil }
+        }
         .onAppear { if selection.isEmpty { selection = Set(s.items.map(\.path)) } }
+        .animation(.easeOut(duration: 0.2), value: expanded)
     }
 
     private var header: some View {
         Button { expanded.toggle() } label: {
-            HStack(alignment: .top, spacing: 12) {
-                IconTile(symbol: s.category.symbol, color: Theme.color(for: s.category))
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        Text(s.title).font(.headline).lineLimit(1).truncationMode(.middle)
-                        Chip(text: s.risk.label, color: Theme.color(for: s.risk))
-                        if recommended { Chip(text: "★ Recommended", color: Theme.teal, filled: true) }
-                        if s.autoCleanable { Chip(text: "Auto-cleanable", color: .secondary) }
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Image(systemName: s.category.symbol).foregroundStyle(.secondary).frame(width: 22)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(s.title).font(.body.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                        RiskLabel(risk: s.risk)
                     }
-                    Text(s.detail).font(.callout).foregroundStyle(.secondary).lineLimit(expanded ? nil : 2).multilineTextAlignment(.leading)
+                    Text(s.detail).font(.callout).foregroundStyle(.secondary)
+                        .lineLimit(expanded ? nil : 2).multilineTextAlignment(.leading)
                     if let g = s.growth, g > 50 << 20 {
-                        Label("grew \(formatBytes(g)) since last scan", systemImage: "arrow.up.right")
-                            .font(.caption).foregroundStyle(Theme.color(for: .review))
+                        Text("Grew \(formatBytes(g)) since the last scan.").font(.caption).foregroundStyle(Theme.color(for: .review))
                     }
                 }
-                Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(s.bytes > 0 ? (s.estimated ? "≤ " : "") + formatBytes(s.bytes) : "size n/a")
-                        .font(.system(.title3, design: .rounded).weight(.semibold)).monospacedDigit()
-                    Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
-                        .rotationEffect(.degrees(expanded ? 180 : 0))
-                }
+                Spacer(minLength: 12)
+                Text(s.bytes > 0 ? (s.estimated ? "≤ " : "") + formatBytes(s.bytes) : "Size unknown")
+                    .font(.body.weight(.semibold)).monospacedDigit()
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                    .rotationEffect(.degrees(expanded ? 90 : 0))
             }
-            .padding(14)
+            .padding(.vertical, 11)
+            .padding(.horizontal, 4)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -272,51 +265,49 @@ struct SuggestionCard: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Divider()
             if !s.items.isEmpty { ItemChecklist(model: model, items: s.items, selection: $selection) }
-            CommandBlock(command: s.command)
+            Text(s.command)
+                .font(.system(.caption, design: .monospaced))
+                .textSelection(.enabled)
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            if s.autoCleanable {
+                Text("This one can run by itself after each scheduled scan. Turn that on in Settings.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             actions
         }
-        .padding([.horizontal, .bottom], 14)
+        .padding(.leading, 38)
+        .padding(.trailing, 4)
+        .padding(.bottom, 14)
     }
 
     private var actions: some View {
         HStack(spacing: 8) {
             if !s.items.isEmpty {
                 let chosen = s.items.filter { selection.contains($0.path) }
-                Button("Move \(chosen.count) to Trash · \(formatBytes(chosen.reduce(0) { $0 + $1.bytes }))") {
+                Button("Move \(chosen.count) to Trash (\(formatBytes(chosen.reduce(0) { $0 + $1.bytes })))") {
                     Task { await model.moveToTrash(chosen.map(\.path)) }
                 }
-                .buttonStyle(.softProminent)
+                .buttonStyle(.borderedProminent).tint(Theme.accent)
                 .disabled(chosen.isEmpty)
             }
-            Button(copied ? "Copied ✓" : "Copy command") {
+            Button(copied ? "Copied" : "Copy command") {
                 model.copyToPasteboard(s.command)
                 copied = true
                 Task { try? await Task.sleep(for: .seconds(1.5)); copied = false }
             }
-            .buttonStyle(.soft)
-            Button("Run in Terminal") { model.runInTerminal(s.command) }.buttonStyle(.soft)
+            .buttonStyle(.bordered)
+            Button("Run in Terminal") { model.runInTerminal(s.command) }.buttonStyle(.bordered)
             Spacer()
             Menu {
-                Button("Snooze 30 days") { model.snooze(s) }
+                Button("Snooze for 30 days") { model.snooze(s) }
                 Button("Never suggest this") { model.neverSuggest(s) }
-            } label: { Image(systemName: "ellipsis.circle").font(.title3) }
+            } label: { Image(systemName: "ellipsis.circle") }
             .menuStyle(.borderlessButton).fixedSize()
         }
-    }
-}
-
-struct CommandBlock: View {
-    let command: String
-
-    var body: some View {
-        Text(command)
-            .font(.system(.caption, design: .monospaced))
-            .textSelection(.enabled)
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .controlSize(.regular)
     }
 }
 
@@ -327,10 +318,8 @@ struct ItemChecklist: View {
 
     var body: some View {
         // Every item is listed (and selectable): nothing is trashed that the user couldn't see.
-        ScrollView {
-            list
-        }
-        .frame(height: min(CGFloat(items.count) * 46, 230))
+        ScrollView { list }
+            .frame(height: min(CGFloat(items.count) * 44, 220))
     }
 
     private var list: some View {
@@ -347,7 +336,7 @@ struct ItemChecklist: View {
                     }
                     Spacer()
                     Text(formatBytes(item.bytes)).font(.callout).monospacedDigit().foregroundStyle(.secondary)
-                    Button { model.reveal(item.path) } label: { Image(systemName: "magnifyingglass.circle") }
+                    Button { model.reveal(item.path) } label: { Image(systemName: "magnifyingglass") }
                         .buttonStyle(.plain).foregroundStyle(.secondary).help("Reveal in Finder")
                 }
                 .padding(.vertical, 5)

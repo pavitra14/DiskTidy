@@ -21,6 +21,7 @@ struct MainView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(minWidth: 940, minHeight: 620)
+        .tint(Theme.control)
         .onChange(of: model.settings) { model.saveSettings() }
         .onAppear {
             // A menu bar app becomes a regular app while its window is open, so menus and ⌘ shortcuts work.
@@ -61,10 +62,7 @@ struct Sidebar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
-                Image(systemName: "internaldrive.fill")
-                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 30, height: 30)
-                    .background(Theme.accentGradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                AppIconImage(size: 30)
                 Text("DiskTidy").font(.title3.weight(.semibold))
             }
             .padding(.horizontal, 12).padding(.top, 14).padding(.bottom, 14)

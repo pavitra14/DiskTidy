@@ -82,7 +82,7 @@ struct SettingsView: View {
                     .foregroundStyle(model.fullDiskAccess ? Theme.color(for: .safe) : Theme.color(for: .review))
                 Text(model.fullDiskAccess ? "Full Disk Access is on" : "Full Disk Access is off").font(.callout.weight(.medium))
                 Spacer()
-                Button("Open Settings") { if let u = URL(string: FullDiskAccess.settingsURL) { NSWorkspace.shared.open(u) } }.buttonStyle(.soft)
+                Button("Open Settings") { if let u = URL(string: FullDiskAccess.settingsURL) { NSWorkspace.shared.open(u) } }.buttonStyle(.bordered)
             }
             Text("With it off, folders macOS protects are skipped and reported, never counted as empty. If you rebuild DiskTidy yourself, macOS may ask you to grant it again.")
                 .font(.caption).foregroundStyle(.secondary)
@@ -94,8 +94,8 @@ struct SettingsView: View {
             HStack {
                 Text("\(model.rules.count) rules loaded (\(model.rules.filter { !$0.builtIn }.count) yours)").font(.callout)
                 Spacer()
-                Button("Open your rules folder") { openFolder(model.env.userRulesDir) }.buttonStyle(.soft)
-                Button("Open logs") { openFolder(model.env.logDir) }.buttonStyle(.soft)
+                Button("Open your rules folder") { openFolder(model.env.userRulesDir) }.buttonStyle(.bordered)
+                Button("Open logs") { openFolder(model.env.logDir) }.buttonStyle(.bordered)
             }
             ForEach(model.ruleProblems, id: \.self) { p in
                 Label(p, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(Theme.color(for: .review))
@@ -121,7 +121,7 @@ struct SettingsView: View {
     private func group<Content: View>(_ title: String, symbol: String, @ViewBuilder content: () -> Content) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Label(title, systemImage: symbol).font(.headline)
+                Text(title).font(.headline)
                 content()
             }
         }

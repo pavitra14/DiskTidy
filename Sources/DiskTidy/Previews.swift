@@ -122,13 +122,20 @@ enum Fixtures {
     }
 }
 
+/// A borderless window that can still be the key window, so offscreen renders show active controls.
+final class KeyableWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+}
+
 /// Draws each screen to a PNG in an offscreen window. Needs no Screen Recording permission, and the
 /// same images serve as README screenshots.
 enum PreviewRenderer {
     static func run(outputFolder: String) {
         MainActor.assumeIsolated {
             let app = NSApplication.shared
-            app.setActivationPolicy(.accessory)
+            app.setActivationPolicy(.regular)       // an accessory app may not be allowed to become fully active
+            app.activate(ignoringOtherApps: true)   // an inactive app draws prominent buttons and switches grey
             let dir = URL(fileURLWithPath: outputFolder, isDirectory: true)
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 
@@ -155,15 +162,15 @@ enum PreviewRenderer {
         let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         // cacheDisplay draws only the hosting view, not the window behind it, so paint the window
         // background ourselves or dark-mode text lands on transparent (white) pixels.
-        let hosting = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)))
+        let hosting = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key))
         let initial = size ?? CGSize(width: 400, height: 600)
-        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -30_000, y: -30_000), size: initial),
-                              styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = KeyableWindow(contentRect: NSRect(origin: NSPoint(x: -30_000, y: -30_000), size: initial),
+                                   styleMask: [.borderless], backing: .buffered, defer: false)
         window.appearance = appearance
         window.isOpaque = true
         window.backgroundColor = .windowBackgroundColor
         window.contentView = hosting
-        window.orderFrontRegardless()
+        window.makeKeyAndOrderFront(nil)   // inactive windows draw prominent buttons grey; the real app's window is active
 
         var finalSize = initial
         if size == nil {
@@ -177,6 +184,9 @@ enum PreviewRenderer {
         RunLoop.main.run(until: Date().addingTimeInterval(0.9))
         hosting.layoutSubtreeIfNeeded()
 
+        if ProcessInfo.processInfo.environment["DISKTIDY_PREVIEW_DEBUG"] != nil {
+            FileHandle.standardError.write(Data("app active: \(NSApp.isActive), window key: \(window.isKeyWindow)\n".utf8))
+        }
         guard let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else { return }
         hosting.cacheDisplay(in: hosting.bounds, to: rep)
         if let data = rep.representation(using: .png, properties: [:]) { try? data.write(to: url) }

@@ -93,6 +93,8 @@ final class AppModel {
     var lastScan: Date?
     var snoozed: [String: Date] = [:]
     var categoryFilter: Category?
+    /// The suggestion under the pointer: its slice of the storage bar lights up.
+    var hoveredSuggestionID: String?
     var fullDiskAccess = FullDiskAccess.isGranted()
     var settings = Settings()
     var launchAtLogin = false
@@ -165,6 +167,11 @@ final class AppModel {
         return suggestions.filter { $0.category == c }
     }
     var hiddenCount: Int { allSuggestions.count - suggestions.count }
+
+    /// The list is grouped, not tagged: the top few safe items under "Start here", the rest below.
+    var startHere: [Suggestion] { visibleSuggestions.filter { recommendedIDs.contains($0.id) } }
+    var moreToReview: [Suggestion] { visibleSuggestions.filter { !recommendedIDs.contains($0.id) } }
+    var clearableSegments: [StorageBar.Segment] { safeSuggestions.map { StorageBar.Segment(id: $0.id, bytes: $0.bytes) } }
     var safeSuggestions: [Suggestion] { suggestions.filter { $0.risk == .safe && $0.bytes > 0 } }
     var totalReclaimable: Int64 { safeSuggestions.reduce(0) { $0 + $1.bytes } }
     var totalFound: Int64 { suggestions.reduce(0) { $0 + $1.bytes } }

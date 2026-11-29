@@ -94,9 +94,9 @@ struct ExplorerHeader: View {
 
     private var subtitle: String {
         guard let scan = model.explorerScan else { return "Browse every folder by size" }
-        var text = "\(formatBytes(scan.totalBytes)) in \(scan.fileCount.formatted()) files · scanned \(relativeDate(scan.finished))"
+        var text = "\(formatBytes(scan.totalBytes)) in \(scan.fileCount.formatted()) files. Scanned \(relativeDate(scan.finished))."
         // "Entire disk" walks the Data volume (where your files live); the sealed, read-only system volume isn't included.
-        if scan.root == "/" { text += " · excludes the read-only system volume" }
+        if scan.root == "/" { text += " Excludes the read-only system volume." }
         return text
     }
 
@@ -165,7 +165,8 @@ struct FolderRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            IconTile(symbol: entry.isOther ? "ellipsis" : (entry.isDirectory ? "folder.fill" : entry.kind.symbol), color: tint, size: 30)
+            Image(systemName: entry.isOther ? "ellipsis" : (entry.isDirectory ? "folder.fill" : entry.kind.symbol))
+                .foregroundStyle(tint).frame(width: 24)
             VStack(alignment: .leading, spacing: 4) {
                 Text(entry.name).font(.callout.weight(entry.isDirectory ? .medium : .regular)).lineLimit(1).truncationMode(.middle)
                 SizeBar(fraction: fraction, color: tint, height: 4)
@@ -195,18 +196,18 @@ struct SelectionBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text("\(chosen.count) selected · \(formatBytes(chosen.reduce(0) { $0 + $1.bytes }))")
+            Text("\(chosen.count) selected, \(formatBytes(chosen.reduce(0) { $0 + $1.bytes }))")
                 .font(.callout.weight(.medium)).monospacedDigit()
             Spacer()
             if chosen.count == 1, let one = chosen.first {
-                Button("Reveal") { model.reveal(one.path) }.buttonStyle(.soft)
+                Button("Reveal") { model.reveal(one.path) }.buttonStyle(.bordered)
             }
             Button("Move to Trash") {
                 let paths = chosen.map(\.path)
                 selection = []
                 Task { await model.moveToTrash(paths) }
             }
-            .buttonStyle(.softProminent)
+            .buttonStyle(.borderedProminent).tint(Theme.accent)
             .keyboardShortcut(.delete, modifiers: .command)
         }
         .padding(.horizontal, 20)
@@ -261,7 +262,7 @@ struct ScanProgressCard: View {
             ProgressView().controlSize(.large)
             Text("Measuring…").font(.headline)
             if let p = model.exploreProgress {
-                Text("\(p.files.formatted()) files · \(formatBytes(p.bytes))")
+                Text("\(p.files.formatted()) files, \(formatBytes(p.bytes))")
                     .font(.callout).foregroundStyle(.secondary).monospacedDigit()
                 Text(shortPath(p.current)).font(.caption).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.middle)
                     .frame(maxWidth: 420)
@@ -346,8 +347,7 @@ struct TreemapTileView: View {
     private var color: Color {
         guard let e = entry else { return .gray }
         if e.isDirectory {
-            let palette: [Color] = [Theme.teal, Theme.indigo, Color(red: 0.12, green: 0.66, blue: 0.82), Color(red: 0.55, green: 0.36, blue: 0.93),
-                                    Color(red: 0.20, green: 0.74, blue: 0.43), Color(red: 0.36, green: 0.42, blue: 0.95)]
+            let palette = Theme.chartPalette
             // A stable hash: hashValue is randomised per launch, which would reshuffle colours every time.
             let stable = e.name.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
             return palette[stable % palette.count]
@@ -358,9 +358,8 @@ struct TreemapTileView: View {
     var body: some View {
         let r = tile.rect.insetBy(dx: 1.5, dy: 1.5)
         return ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(LinearGradient(colors: [color.opacity(hovered ? 1 : 0.85), color.opacity(hovered ? 0.8 : 0.6)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(color.opacity(hovered ? 1 : 0.86))
             if r.width > 70 && r.height > 36 {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(tile.item.label).font(.caption.weight(.semibold)).lineLimit(1)

@@ -144,12 +144,16 @@ Every destructive action (Explorer Trash, duplicate removal, auto-clean, orphan 
 
 **Look**
 
-- Translucent sidebar (`.regular` material), generous spacing, SF Pro with tabular numbers for sizes.
-- One accent: the teal→indigo of the app icon. Risk colours stay semantic: green Safe, amber Review, red Careful.
-- A hero number ("12.4 GB can be cleared") with an animated count-up, a segmented usage ring, cards with soft borders instead of boxes, hover states, spring transitions, skeleton rows and live scan progress (files scanned, current folder).
-- Empty states with one clear action. Toasts for completed actions, with Undo for Trash.
-- Keyboard first: ⌘R scan, ⌘F filter, ↩ drill in, ⌘⌫ Trash, ⌘⇧R Reveal, ⌘W close.
-- Full light and dark support. VoiceOver labels on every control.
+- **One accent, flat.** Deep teal for filled buttons (white text on it passes 4.5:1), an adaptive teal for menus, switches and links (brighter on dark backgrounds, deeper on light). The teal-to-indigo gradient lives only in the app icon. No gradients, no violet, no glass in the interface.
+- **System controls.** Native bordered and prominent buttons, pickers, steppers, switches and checkboxes. Nothing custom pretends to be a control.
+- **The signature is the storage bar.** One horizontal bar for the whole disk: what's in use, what you can clear (one segment per suggestion) and what's free. Hovering a suggestion lights its slice. It is the headline's companion, not a decoration.
+- **Typography does the hierarchy.** SF at its default design (no rounded variant), tabular numerals for sizes, one headline sentence ("12.5 GB can be cleared safely") instead of a metric card. Sentence case everywhere; no tracked capitals, no eyebrows.
+- **Lists, not cards.** Suggestions are grouped rows with hairline dividers ("Start here", "More to review"). Risk is one coloured word, not a capsule; "Recommended" is a group, not a tag. A boxed container is used only for genuinely separate sets (Settings groups, Changes).
+- **Plain icons.** Monochrome SF Symbols, one weight, no tinted tiles. The sidebar shows the real app icon.
+- **No decoration standing in for content.** No rings, no sparklines in headers. The free-space chart lives on Changes with labelled axes.
+- **Copy.** Sentences, not dot-joined strings. Risk labels are explained in a popover and tooltips.
+- **Motion.** One authored moment (the headline number counting), quick ease-out for expanding rows, a toast with Undo. Nothing bounces.
+- Full light and dark support, VoiceOver labels on controls, hover and keyboard states on every interactive row.
 
 **Activation policy.** The app is an accessory (no Dock icon) until the main window opens; it then becomes a regular app (menus, ⌘ shortcuts, text-field editing work) and returns to accessory when the window closes.
 

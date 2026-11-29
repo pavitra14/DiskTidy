@@ -1,4 +1,5 @@
 import SwiftUI
+import Charts
 import DiskTidyCore
 
 struct LargeFilesView: View {
@@ -69,7 +70,7 @@ struct LargeFileRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            IconTile(symbol: file.kind.symbol, color: Theme.color(for: file.kind), size: 32)
+            Image(systemName: file.kind.symbol).foregroundStyle(Theme.color(for: file.kind)).frame(width: 26)
             VStack(alignment: .leading, spacing: 2) {
                 Text(file.name).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
                 Text(shortPath((file.path as NSString).deletingLastPathComponent))
@@ -129,12 +130,14 @@ struct DuplicatesView: View {
                 if model.dupeRoots.isEmpty {
                     Text("Choose where to look. DiskTidy only reads the folders you pick.").font(.callout).foregroundStyle(.secondary)
                 } else {
-                    FlowRow(model.dupeRoots.map { shortPath($0.path) })
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(model.dupeRoots, id: \.self) { Label(shortPath($0.path), systemImage: "folder").font(.callout) }
+                    }
                 }
                 HStack(spacing: 8) {
-                    Button("Choose folders…") { model.chooseDuplicateFolders() }.buttonStyle(.soft)
+                    Button("Choose folders…") { model.chooseDuplicateFolders() }.buttonStyle(.bordered)
                     Button("Find duplicates") { Task { await model.findDuplicates() } }
-                        .buttonStyle(.softProminent).disabled(model.dupeRoots.isEmpty || model.isFindingDupes)
+                        .buttonStyle(.borderedProminent).tint(Theme.accent).disabled(model.dupeRoots.isEmpty || model.isFindingDupes)
                 }
             }
         }
@@ -145,18 +148,6 @@ struct DuplicatesView: View {
             Text("\(model.dupeGroups.count) group\(model.dupeGroups.count == 1 ? "" : "s")").font(.headline)
             Text("up to \(formatBytes(reclaimable)) to reclaim").foregroundStyle(.secondary)
             Spacer()
-        }
-    }
-}
-
-struct FlowRow: View {
-    let items: [String]
-    init(_ items: [String]) { self.items = items }
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(items, id: \.self) { Chip(text: $0, color: Theme.teal) }
-            Spacer(minLength: 0)
         }
     }
 }
@@ -172,7 +163,7 @@ struct DuplicateGroupCard: View {
                     Text("\(formatBytes(group.size)) × \(group.files.count)").font(.headline).monospacedDigit()
                     Text("up to \(formatBytes(group.reclaimable))").font(.callout).foregroundStyle(.secondary)
                     Spacer()
-                    Button("Keep selected, Trash the rest") { Task { await model.trashDuplicates(group) } }.buttonStyle(.softProminent)
+                    Button("Keep selected, Trash the rest") { Task { await model.trashDuplicates(group) } }.buttonStyle(.borderedProminent).tint(Theme.accent)
                     Menu {
                         Button("Replace the others with clones…") { Task { await model.replaceWithClones(group) } }
                     } label: { Image(systemName: "ellipsis.circle") }
@@ -195,7 +186,7 @@ struct DuplicateGroupCard: View {
                 }
                 Spacer()
                 Text(Date(timeIntervalSince1970: f.mtime).formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary)
-                if keep { Chip(text: "Keep", color: Theme.teal, filled: true) }
+                if keep { Text("Keep").font(.caption.weight(.semibold)).foregroundStyle(Theme.accent) }
             }
             .padding(.vertical, 4)
             .contentShape(Rectangle())
@@ -217,6 +208,7 @@ struct ChangesView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 SectionTitle(title: "Changes", subtitle: subtitle)
+                if model.history.count >= 2 { FreeSpaceChart(model: model) }
                 if model.changeRange == nil {
                     EmptyState(symbol: "chart.line.uptrend.xyaxis", title: "Needs two scans",
                                message: "DiskTidy compares your home folder between scans to show what grew. The first scan is the baseline: scan again later (or let the weekly scan do it).",
@@ -266,8 +258,7 @@ struct ChangesView: View {
 struct SystemDataView: View {
     @Bindable var model: AppModel
 
-    private let palette: [Color] = [Theme.teal, Theme.indigo, Color(red: 0.12, green: 0.66, blue: 0.82), Color(red: 0.68, green: 0.36, blue: 0.93),
-                                    Color(red: 0.95, green: 0.45, blue: 0.30), Color(red: 0.20, green: 0.74, blue: 0.43)]
+    private let palette = Theme.chartPalette
 
     var body: some View {
         ScrollView {
@@ -297,14 +288,14 @@ struct SystemDataView: View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(formatBytes(r.measuredBytes)).font(.system(size: 34, weight: .semibold, design: .rounded)).monospacedDigit()
+                    Text(formatBytes(r.measuredBytes)).font(.system(size: 34, weight: .semibold)).monospacedDigit()
                     Text("measured of \(formatBytes(r.disk.used)) used").foregroundStyle(.secondary)
                     Spacer()
                 }
                 GeometryReader { geo in
                     HStack(spacing: 2) {
                         ForEach(Array(r.items.compactMap { i in i.bytes.map { (i, $0) } }.enumerated()), id: \.offset) { n, pair in
-                            Rectangle().fill(palette[n % palette.count].gradient)
+                            Rectangle().fill(palette[n % palette.count])
                                 .frame(width: max(3, geo.size.width * Double(pair.1) / Double(max(r.measuredBytes, 1))))
                         }
                     }
@@ -327,7 +318,7 @@ struct SystemDataView: View {
                         }
                         Spacer()
                         if let b = item.bytes { Text(formatBytes(b)).font(.callout).monospacedDigit() }
-                        else { Chip(text: "Needs Full Disk Access", color: Theme.color(for: .review)) }
+                        else { Text("Needs Full Disk Access").font(.caption.weight(.semibold)).foregroundStyle(Theme.color(for: .review)) }
                     }
                 }
             }
@@ -351,10 +342,52 @@ struct SystemDataView: View {
 
     private func note(symbol: String, title: String, text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            IconTile(symbol: symbol, color: Theme.indigo, size: 30)
+            Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.callout.weight(.semibold))
                 Text(text).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+
+// MARK: - Free space over time
+
+/// Free space at each scan, with real axes. It lives on Changes, where the question is "what happened".
+struct FreeSpaceChart: View {
+    let model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Free space").font(.headline)
+            let values = model.history.map { Double($0.free) / 1e9 }
+            let lo = (values.min() ?? 0).rounded(.down) - 4
+            let hi = (values.max() ?? 1).rounded(.up) + 4
+            Chart(model.history) { p in
+                AreaMark(x: .value("Date", p.date), yStart: .value("Floor", lo), yEnd: .value("Free", Double(p.free) / 1e9))
+                    .foregroundStyle(Theme.teal.opacity(0.12))
+                LineMark(x: .value("Date", p.date), y: .value("Free", Double(p.free) / 1e9))
+                    .foregroundStyle(Theme.teal).interpolationMethod(.monotone)
+                PointMark(x: .value("Date", p.date), y: .value("Free", Double(p.free) / 1e9))
+                    .foregroundStyle(Theme.teal).symbolSize(26)
+            }
+            .chartYScale(domain: lo...hi)
+            .chartYAxis {
+                AxisMarks(position: .leading) { v in
+                    AxisGridLine()
+                    AxisValueLabel { if let gb = v.as(Double.self) { Text("\(Int(gb)) GB") } }
+                }
+            }
+            .chartXAxis {
+                AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                    AxisValueLabel(format: .dateTime.month(.abbreviated).day())
+                }
+            }
+            .frame(height: 150)
+            if let t = model.trendText { Text(t + ".").font(.callout).foregroundStyle(.secondary) }
+            if let g = model.fastestGrower, let growth = g.growth {
+                Text("Fastest growing: \(g.title), up \(formatBytes(growth)).").font(.callout).foregroundStyle(Theme.color(for: .review))
             }
         }
     }
