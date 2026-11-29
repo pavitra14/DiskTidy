@@ -185,7 +185,10 @@ import Testing
 @Suite struct CancellableToolTests {
     @Test func cancelStopsASlowToolWithinAMoment() {
         let token = CancelToken()
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { token.cancel() }
+        // A dedicated thread, not the shared GCD queue: tests run in parallel, and on a small CI runner other
+        // suites can hold every global-queue thread, which would delay the cancel and make this measure the
+        // scheduler instead of the cancellation.
+        Thread.detachNewThread { Thread.sleep(forTimeInterval: 0.3); token.cancel() }
         let start = Date()
         let outcome = Shell.runDetailed(["/bin/sleep", "10"], timeout: 20, cancel: token)
         if case .cancelled = outcome {} else { Issue.record("expected cancelled, got \(outcome)") }
