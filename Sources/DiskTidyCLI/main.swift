@@ -21,6 +21,14 @@ func flag(_ name: String) -> Bool {
     return true
 }
 
+/// Call after a command has read its options: anything still starting with "-" is a typo, not a path.
+func rejectStrayFlags() {
+    if let stray = args.first(where: { $0.hasPrefix("-") }) {
+        FileHandle.standardError.write(Data("Unknown option '\(stray)'. Run `disktidy-cli help`.\n".utf8))
+        exit(2)
+    }
+}
+
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data((message + "\n").utf8))
     exit(1)
@@ -64,6 +72,7 @@ args.removeFirst()
 switch command {
 
 case "scan":
+    rejectStrayFlags()
     let report = CleanupScanner(env: env, rules: loadRules(), thresholds: .fromEnvironment()).scan()
     if wantsJSON {
         let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -83,6 +92,7 @@ case "explore":
     let target = args.first ?? "home"
     let scope: ExplorerScanner.Scope = target == "home" ? .home : target == "disk" ? .wholeDisk : .folder(URL(fileURLWithPath: target).standardizedFileURL.path)
     let variant: ScanVariant = flag("--background") ? .background : .full
+    rejectStrayFlags()
     let explorer = ExplorerScanner(env: env)
     let (r, id) = explorer.scan(scope, variant: variant, index: indexOrNil())
     let kids = r.dirs.filter { $0.parent == r.root && $0.path != r.root }.sorted { $0.bytes > $1.bytes }.prefix(top)
@@ -108,6 +118,7 @@ case "large":
     let minMB = Int64(option("--min") ?? "") ?? 100
     let older = Int(option("--older") ?? "") ?? 0
     let limit = Int(option("--limit") ?? "") ?? 25
+    rejectStrayFlags()
     guard let idx = indexOrNil(), let scan = idx.scans(root: env.home.path).first else { fail("No saved scan. Run: disktidy-cli explore home") }
     let files = LargeFiles.filter(LargeFiles.make(idx.topFiles(scan: scan.id)), minBytes: minMB << 20, olderThanDays: older).prefix(limit)
     if wantsJSON {
@@ -117,6 +128,7 @@ case "large":
     }
 
 case "diff":
+    rejectStrayFlags()
     let target = args.first ?? "home"
     let root = target == "home" ? env.home.path : target == "disk" ? "/" : URL(fileURLWithPath: target).standardizedFileURL.path
     guard let idx = indexOrNil() else { fail("Cannot open the index") }
@@ -134,6 +146,7 @@ case "diff":
 
 case "dupes":
     let minMB = Int64(option("--min") ?? "") ?? 1
+    rejectStrayFlags()
     guard !args.isEmpty else { fail("Usage: disktidy-cli dupes <folder>...") }
     let roots = args.map { URL(fileURLWithPath: $0).standardizedFileURL }
     let groups = DuplicateFinder(minSize: minMB << 20).find(roots: roots)
@@ -150,6 +163,7 @@ case "dupes":
 case "autoclean":
     let yes = flag("--yes")
     let ids = (option("--rules") ?? "").split(separator: ",").map(String.init)
+    rejectStrayFlags()
     let rules = loadRules()
     let cleaner = AutoCleaner(env: env, rules: rules)
     let chosen = ids.isEmpty ? Set(cleaner.eligible().map(\.id)) : Set(ids)
@@ -164,6 +178,7 @@ case "autoclean":
     }
 
 case "system":
+    rejectStrayFlags()
     let r = SystemDataAnalyzer(env: env).analyze()
     if wantsJSON {
         emitJSON(["total": r.disk.total, "free": r.disk.free, "purgeable": r.disk.purgeable, "snapshots": r.snapshotCount,
@@ -175,6 +190,7 @@ case "system":
     }
 
 case "volumes":
+    rejectStrayFlags()
     let vols = Volumes.mounted()
     if wantsJSON {
         emitJSON(vols.map { ["name": $0.name, "path": $0.path, "total": $0.total, "free": $0.free, "boot": $0.isBoot] })

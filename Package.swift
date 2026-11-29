@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "DiskTidy",
-    platforms: [.macOS(.v15)],
+    platforms: [.macOS("15.0")],
     products: [
         .executable(name: "DiskTidy", targets: ["DiskTidy"]),
         // Not "disktidy": that collides with "DiskTidy" on a case-insensitive filesystem.

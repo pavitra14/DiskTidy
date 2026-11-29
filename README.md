@@ -5,127 +5,136 @@
 <h1 align="center">DiskTidy</h1>
 
 <p align="center">
-  Weekly disk cleanup suggestions for your Mac's menu bar.<br>
-  Local only · Open source · MIT
+  See where your Mac's space went, and what to do about it.<br>
+  A menu bar app that finds what's safe to clear, lets you explore every folder by size,<br>
+  and checks in weekly. Local only · Open source · MIT
 </p>
 
-A small macOS menu bar app that scans your disk once a week and suggests the exact commands to free up space. It never deletes anything on its own: you read the command, then copy it or run it in Terminal yourself.
+<p align="center">
+  <img src="docs/screenshots/cleanup-dark.png" alt="DiskTidy's Cleanup screen" width="860">
+</p>
 
-Everything runs locally. There are no network calls, no analytics and no accounts.
+OmniDiskSweeper and DaisyDisk tell you *where* your space is. DiskTidy does that too, and also tells you *what to do about it*: ranked suggestions with the exact command, a weekly check, and a record of what's growing. Nothing leaves your Mac, and nothing is deleted without your click.
 
-## What it finds
+## What it does
 
-| Category | Examples |
-|---|---|
-| Caches and logs | `~/Library/Caches`, `~/Library/Logs`, Trash |
-| Developer tools | Xcode DerivedData, iOS DeviceSupport, old simulators, Homebrew, npm, Yarn, pnpm, pip, Gradle, CocoaPods, Cargo, Docker |
-| Stale project folders | `node_modules`, Python venvs, Rust `target`, SwiftPM `.build`, `.next` in projects untouched for 60+ days |
-| Unused apps | Apps not opened for 90+ days, plus the data they left in `~/Library` |
-| Downloads | Old `.dmg`/`.pkg` installers, files untouched for 60+ days, files over 500 MB |
-| Other | iPhone/iPad backups, Time Machine local snapshots |
+**Cleanup.** Finds things that are safe or worth clearing, ranked by size, safety and growth.
 
-On top of that, a **Biggest folders** tab (run on demand) lists the largest folders in your home folder, `~/Library` and Application Support, so you can spot things the built-in list doesn't know about.
+- **40 built-in rules**: caches and logs, Xcode, Homebrew, npm, pnpm, Yarn, pip, uv, Conda, Gradle, Maven, Go, Cargo, CocoaPods, JetBrains, VS Code, Docker, Ollama, Hugging Face, LM Studio, Android emulators and more. Each is labelled **Safe**, **Review** or **Careful**.
+- **Unused apps**, with the data they keep in `~/Library`. Moved to the Trash, so you can put them back.
+- **Leftovers from apps you already removed**, matched strictly and always sent to the Trash.
+- **Stale project folders**: `node_modules`, virtualenvs, Rust `target`, SwiftPM `.build` and `.next` in projects you haven't touched for 60 days.
+- **Downloads**: old installers, untouched files, very large files.
+- Copy a command, run it in Terminal, or move the listed items to the Trash from inside the app, with Undo.
 
-## How it helps
+**Explorer and Treemap.** Measure your home folder, the whole disk, or any folder or drive. Browse by size, drill down, reveal in Finder, move to the Trash. The Treemap draws the same data as proportional tiles.
 
-- **Weekly schedule.** It re-scans on launch if the last scan is over 7 days old, then checks hourly. A notification appears only if at least 2 GB can be reclaimed or your disk is under 15% free.
-- **Ranked suggestions.** Items are scored by size, safety and growth. The top three safe items are tagged *Recommended*.
-- **Risk labels.** *Safe* items regenerate automatically, *Review* items need a look first, and *Careful* items (Docker volumes, device backups) can delete data you want.
-- **Growth tracking.** Shows what grew since the last scan, plus a free-space trend chart.
-- **Snooze or hide.** Every suggestion has a menu to snooze it for 30 days or never suggest it again.
-- **Reversible where possible.** App and Downloads cleanups move items to the Trash instead of deleting them.
-- **Run all safe.** One button gathers every *Safe* command, shows you the list, and opens it in Terminal after you confirm.
+**Large files.** The biggest files from your last scan, filtered by size, age and type.
+
+**Duplicates.** Finds identical files in the folders you choose. Keep one and Trash the rest, or (advanced) replace the copies with APFS clones so both names keep working and the space is freed.
+
+**Changes.** Which folders grew or shrank since the last scan, so you find out what's filling your disk before it's full.
+
+**System Data.** What usually fills the catch-all bucket in macOS storage settings, and a plain statement of what can't be measured.
+
+**Weekly, in the background.** Re-scans once the interval has passed and notifies you only when there's something worth your time. Optional **auto-clean** runs a short list of built-in, safe cleanups you pick yourself.
+
+<p align="center">
+  <img src="docs/screenshots/explorer-dark.png" alt="Explorer" width="420">
+  <img src="docs/screenshots/treemap-dark.png" alt="Treemap" width="420">
+</p>
+<p align="center">
+  <img src="docs/screenshots/duplicates-light.png" alt="Duplicates" width="420">
+  <img src="docs/screenshots/systemData-dark.png" alt="System Data" width="420">
+</p>
+
+## Honest numbers
+
+- Sizes are **allocated** size (what the disk really uses), hard links are counted once, and symlinks are never followed.
+- APFS clones are counted at full size, exactly as `du` does, so duplicate savings read "up to".
+- Folders macOS protects are **skipped and reported**, never shown as empty ("52 folders weren't scanned").
+- Comparing two scans never reports fake growth: only scans of the same kind are compared, and a folder skipped in either is left out.
 
 ## Requirements
 
-- macOS 14 (Sonoma) or newer
-- Xcode Command Line Tools (Swift 5.9 or newer). The full Xcode app is not needed.
+- macOS 15 (Sequoia) or newer
+- Xcode Command Line Tools (Swift 5.9+). The full Xcode app is not needed.
 
 ## Build and install
 
-1. Install the command line tools if you don't have them:
+```bash
+xcode-select --install     # if you don't have the command line tools
+git clone https://github.com/pavitra14/DiskTidy.git
+cd DiskTidy
+./build.sh
+open DiskTidy.app
+```
 
-   ```bash
-   xcode-select --install
-   ```
+`build.sh` compiles a release build, wraps it into `DiskTidy.app` (menu bar only, no Dock icon until you open its window), bundles the command line tool, and ad-hoc signs it. Move it to `/Applications` if you like, and switch on **Settings → Open DiskTidy at login**.
 
-2. Clone and build:
-
-   ```bash
-   git clone https://github.com/pavitra14/DiskTidy.git
-   cd DiskTidy
-   ./build.sh
-   ```
-
-   This compiles a release build with SwiftPM, wraps it into `DiskTidy.app` (a menu bar app with no Dock icon) and ad-hoc signs it.
-
-3. Run it, or move it to Applications:
-
-   ```bash
-   open DiskTidy.app
-   # optional
-   mv DiskTidy.app /Applications/
-   ```
-
-   Click the drive icon in the menu bar. Tick **Launch at login** so the weekly check keeps running.
-
-Because you build it yourself, macOS Gatekeeper won't block it. If you copy a built `.app` to another Mac, you'll need to right-click it and choose Open the first time, since it isn't notarized.
+Because you build it yourself, Gatekeeper won't block it. If you copy a built `.app` to another Mac you'll need to right-click it and choose Open the first time, because it isn't notarized.
 
 ## Permissions
 
 macOS may ask for:
 
-- **Files in Downloads** (or Documents/Desktop for the folders tab) when it measures them.
-- **Automation of Terminal**, the first time you press *Run in Terminal*.
+- **Folders** (Downloads, Documents, Desktop) when you measure or search them. The weekly background scan avoids Desktop and Documents so it never prompts unattended.
+- **Automation** (Terminal, Finder) the first time you use *Run in Terminal* or trash an app.
 - **Notifications**, for the weekly summary.
+- **Full Disk Access** (optional) to include Mail, Messages and other apps' containers. Without it they're skipped and reported.
 
-The Trash and iPhone backups can read as empty until you grant DiskTidy Full Disk Access in System Settings → Privacy & Security.
+An ad-hoc-signed app's permission is tied to its exact build, so **if you rebuild, macOS may ask for Full Disk Access again.**
 
 ## Command line
 
-The binary can scan without opening the UI:
+The same engine, for terminals and scripts. It's bundled at `DiskTidy.app/Contents/MacOS/disktidy-cli`, or run it from source with `swift run disktidy-cli`.
 
 ```bash
-./DiskTidy.app/Contents/MacOS/DiskTidy --scan      # print suggestions and exit
-./DiskTidy.app/Contents/MacOS/DiskTidy --folders   # print the biggest folders and exit
+disktidy-cli scan                    # ranked cleanup suggestions
+disktidy-cli explore home --top 15   # measure and list the biggest folders (saves the scan)
+disktidy-cli large --min 500         # largest files from the last scan
+disktidy-cli diff                    # what grew between the last two scans
+disktidy-cli dupes ~/Downloads       # find duplicate files
+disktidy-cli autoclean               # dry run; add --yes --rules npm,pip to really run
+disktidy-cli system                  # what fills "System Data"
+disktidy-cli rules lint              # validate rules.json
 ```
 
-## Configuration
+Every command accepts `--json`. Nothing is deleted except by `autoclean --yes`.
 
-Thresholds live in [`Extras.swift`](Sources/DiskTidy/Extras.swift). Two can be overridden with environment variables, which is handy together with `--scan`:
+**Shortcuts and automation.** `disktidy://scan` runs a scan and `disktidy://open/explorer` (or `cleanup`, `treemap`, `duplicates`, `changes`, `systemdata`, `settings`) opens that screen. Use them from Shortcuts' *Open URLs* action, or call the CLI with *Run Shell Script*.
+
+## Add your own rules
+
+Cleanups are data, not code: [`Resources/rules.json`](Resources/rules.json). Drop a `.json` file in `~/Library/Application Support/DiskTidy/rules.d/` to add your own, or open a pull request to add one for everyone. See [docs/RULES.md](docs/RULES.md). Rules you add can suggest but can never run commands or auto-clean.
+
+## Safety
+
+- Everything that moves or deletes files passes through **one safety check** that resolves real paths and refuses system locations, your home and its top-level folders, credentials, cloud-synced data and Apple's own apps.
+- Deletions go to the **Trash** with Undo, and are logged in `~/Library/Application Support/DiskTidy/logs`.
+- **Auto-clean is off by default**, runs only built-in safe rules you tick, uses structured actions rather than shell strings, and never follows symlinks.
+- No network calls, no telemetry, no accounts.
+- Read each command before you run it: several use `rm -rf`.
+
+Details: [docs/DESIGN.md](docs/DESIGN.md) · reporting a problem: [SECURITY.md](SECURITY.md).
+
+## Development
 
 ```bash
-DISKTIDY_APP_DAYS=30 ./DiskTidy.app/Contents/MacOS/DiskTidy --scan       # unused-app cutoff (default 90)
-DISKTIDY_PROJECT_DAYS=30 ./DiskTidy.app/Contents/MacOS/DiskTidy --scan   # stale-project cutoff (default 60)
+./scripts/test.sh                                    # test suite
+swift build && .build/debug/DiskTidy --render-previews /tmp/previews   # draw every screen to PNG
 ```
 
-- To add or change what gets scanned, edit [`Rules.swift`](Sources/DiskTidy/Rules.swift). Each rule is a set of paths plus the command that clears them.
-- Project search folders (`~/code`, `~/Developer`, `~/Projects`, and a few more) are listed in [`Projects.swift`](Sources/DiskTidy/Projects.swift). Documents and Desktop are left out on purpose to avoid macOS privacy prompts.
-
-## Safety notes
-
-- Read each command before you run it. Several use `rm -rf`.
-- "Run all safe" runs every *Safe* command, including deleting `node_modules` in stale projects. It shows you the full list and asks first.
-- Removing an app also permanently deletes its data in `~/Library`. The app itself goes to the Trash and can be restored; that data can't.
-- Time Machine local snapshots are freed by macOS on its own when space runs low. Delete them only if you need space right now.
-- Docker's size is the whole data folder, not just what `docker system prune` would free.
-
-## Project layout
-
 ```
-Sources/DiskTidy/
-  DiskTidyApp.swift   app entry point and CLI flags
-  AppModel.swift      scheduling, history, snooze, notifications
-  ContentView.swift   menu bar UI
-  Rules.swift         known disk hogs and their commands
-  Scanner.swift       sizing with du, scan orchestration
-  Extras.swift        unused apps, Downloads
-  Projects.swift      stale project folders, leftovers, Time Machine, biggest folders
-build.sh              builds and bundles DiskTidy.app
-Branding/             app icon and menu bar glyph (SVG sources), .icns/PNGs, social preview, render.swift
+Sources/DiskTidyCore/   scanning, index, safety, rules, duplicates, treemap (no UI)
+Sources/DiskTidy/       the SwiftUI app: menu bar popover and main window
+Sources/DiskTidyCLI/    disktidy-cli
+Resources/rules.json    the built-in cleanup rules
+Branding/               icons and social preview
+docs/                   design and rules documentation
 ```
 
-The icon is drawn as a vector in [`Branding/icon.svg`](Branding/icon.svg). To re-render the PNGs and social preview after editing it, see [`Branding/render.swift`](Branding/render.swift).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Code signing, notarization and automatic updates are not set up yet; they're tracked separately.
 
 ## License
 

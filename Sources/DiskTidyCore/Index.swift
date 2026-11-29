@@ -11,6 +11,13 @@ public struct ScanInfo: Hashable, Sendable, Identifiable {
     public var skippedCount: Int
     public var variant: ScanVariant
     public var fullDiskAccess: Bool
+
+    public init(id: Int64, root: String, started: Date, finished: Date, totalBytes: Int64, fileCount: Int,
+                skippedCount: Int, variant: ScanVariant, fullDiskAccess: Bool) {
+        self.id = id; self.root = root; self.started = started; self.finished = finished
+        self.totalBytes = totalBytes; self.fileCount = fileCount; self.skippedCount = skippedCount
+        self.variant = variant; self.fullDiskAccess = fullDiskAccess
+    }
 }
 
 /// Scans are only comparable with scans of the same kind: the weekly background scan skips
@@ -23,6 +30,7 @@ public struct FolderChange: Hashable, Sendable, Identifiable {
     public var newBytes: Int64
     public var delta: Int64 { newBytes - oldBytes }
     public var id: String { path }
+    public init(path: String, oldBytes: Int64, newBytes: Int64) { self.path = path; self.oldBytes = oldBytes; self.newBytes = newBytes }
 }
 
 public enum IndexError: Error { case open(String), sql(String) }

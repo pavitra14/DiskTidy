@@ -6,12 +6,14 @@ public struct DuplicateFile: Hashable, Sendable, Identifiable {
     public var path: String
     public var mtime: Double
     public var id: String { path }
+    public init(path: String, mtime: Double) { self.path = path; self.mtime = mtime }
 }
 
 public struct DuplicateGroup: Identifiable, Hashable, Sendable {
     public var id: String           // full-content SHA-256
     public var size: Int64
     public var files: [DuplicateFile]
+    public init(id: String, size: Int64, files: [DuplicateFile]) { self.id = id; self.size = size; self.files = files }
     /// Upper bound: APFS clones of each other already share storage and would free less.
     public var reclaimable: Int64 { size * Int64(max(0, files.count - 1)) }
 }

@@ -54,12 +54,18 @@ public struct SystemDataItem: Identifiable, Hashable, Sendable {
     /// nil means we couldn't measure it (see `needsAccess`).
     public var bytes: Int64?
     public var needsAccess: Bool
+    public init(id: String, label: String, detail: String, bytes: Int64?, needsAccess: Bool) {
+        self.id = id; self.label = label; self.detail = detail; self.bytes = bytes; self.needsAccess = needsAccess
+    }
 }
 
 public struct SystemDataReport: Sendable {
     public var disk: DiskInfo
     public var items: [SystemDataItem]
     public var snapshotCount: Int
+    public init(disk: DiskInfo, items: [SystemDataItem], snapshotCount: Int) {
+        self.disk = disk; self.items = items; self.snapshotCount = snapshotCount
+    }
     public var measuredBytes: Int64 { items.compactMap(\.bytes).reduce(0, +) }
 }
 

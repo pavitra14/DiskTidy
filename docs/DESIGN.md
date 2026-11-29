@@ -29,6 +29,8 @@ Package
 
 `disktidy-cli` is named that way because `disktidy` and `DiskTidy` collide on a case-insensitive filesystem.
 
+Requires macOS 15 (the main window uses `defaultLaunchBehavior(.suppressed)` so the app stays a pure menu bar item until you open it).
+
 Every Core function takes an `Env` (home folder, clock, log folder, installed-app lookup) so tests run against temp folders and a fake clock instead of the real machine.
 
 ### Core modules
@@ -36,6 +38,7 @@ Every Core function takes an `Env` (home folder, clock, log folder, installed-ap
 | Module | Responsibility |
 |---|---|
 | `Rules` | Load/validate `rules.json` and user rules, expand `~` and globs, nested-path de-duplication |
+| `Shell` | argv-only process runner with a deadline (a hung Docker daemon can't hang a scan), local-only environment |
 | `Probes` | Built-in named measurements for tools (Docker reclaimable size). JSON can reference a probe by name but can never supply a command to run at scan time |
 | `DiskWalker` | `fts(3)` tree walk behind a `TreeScanner` protocol |
 | `Index` | SQLite store of scans, folder sizes and the largest files |
@@ -105,11 +108,13 @@ Without Full Disk Access, protected subtrees (`~/Library/{Mail,Messages,Safari,C
 System `sqlite3`, WAL, one transaction per scan, prepared statements, `PRAGMA user_version`, last 8 scans kept per root.
 
 ```sql
-scans(id, root, started, finished, total_bytes, file_count, skipped_count)
+scans(id, root, started, finished, total_bytes, file_count, skipped_count, variant, fda)
 dirs (scan_id, path, parent, bytes, files, PRIMARY KEY(scan_id, path)) WITHOUT ROWID
 files(scan_id, path, bytes, mtime, PRIMARY KEY(scan_id, path))       -- top N only
 INDEX dirs_parent(scan_id, parent)
 ```
+
+`variant` is `full` (an explorer scan) or `background` (the weekly scan, which skips Desktop and Documents so it never triggers a privacy prompt). **The diff only compares scans of the same variant**, ignores anything skipped in either scan, and subtracts a skipped folder's contribution from the folders above it, so granting Full Disk Access between two scans never looks like gigabytes of growth.
 
 Only folders of 1 MB or more are stored (smaller ones are still counted in their parents). The explorer lists a folder's files by live enumeration (cheap for one folder) and shows folder sizes from the index. The same index powers the explorer, the treemap, the large-files view and the "what changed" diff.
 
@@ -122,7 +127,7 @@ Every destructive action (Explorer Trash, duplicate removal, auto-clean, orphan 
 - rejects paths with fewer than three components and any `..` component;
 - only allows paths under the home folder, `/Applications`, or a root the user explicitly picked.
 
-`Trasher` moves items to the Trash (`FileManager.trashItem`), appends a JSON line to `~/Library/Logs/DiskTidy/actions.log`, and keeps `(original, trashed)` pairs so the UI can offer Undo.
+`Trasher` moves items to the Trash (`FileManager.trashItem`), appends a JSON line to `~/Library/Application Support/DiskTidy/logs/actions.log` (not under `~/Library/Logs`, which the "User logs" cleanup would empty), and keeps `(original, trashed)` pairs so the UI can offer Undo.
 
 **Auto-clean** is off by default, built-in rules only, structured actions only, supports `--dry-run`, and logs every action.
 
@@ -174,5 +179,7 @@ An advisor review is held at the end of phases 0–1, 2, 3–4, and before wrapp
 
 - **Privacy prompts and ad-hoc signing:** prompts appear during user-initiated scans; grants may reset on rebuild. Mitigation: skip + count, document.
 - **Performance at scale is unmeasured:** this machine holds about 12 GB. The walker is designed for large trees but not benchmarked on millions of files here.
+- **Subprocess hangs:** every tool call has a timeout and is terminated, then killed, at the deadline.
+- **Unattended prompts:** background scans never read protected folders (other apps' containers, Mail) without Full Disk Access; they are reported as skipped instead.
 - **CI SDK skew:** runners may have an older SDK than the development machine. Avoid newest-only APIs.
 - **Deletion bugs** are the worst failure mode: one gate, heavy tests, Trash first.

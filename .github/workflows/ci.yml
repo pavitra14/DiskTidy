@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Validate rules
+        run: swift run disktidy-cli rules lint
+
+      - name: Test
+        run: swift test
+
+      - name: Build the app bundle
+        run: ./build.sh
+
+      - name: Bundle sanity check
+        run: |
+          set -e
+          APP=DiskTidy.app
+          test -f "$APP/Contents/Resources/rules.json"
+          test -f "$APP/Contents/Resources/AppIcon.icns"
+          test -x "$APP/Contents/MacOS/disktidy-cli"
+          codesign --verify --deep --strict "$APP"
+          # The bundled CLI must find its rules without the source tree.
+          cp -R "$APP" "$RUNNER_TEMP/DiskTidy.app"
+          "$RUNNER_TEMP/DiskTidy.app/Contents/MacOS/disktidy-cli" rules lint

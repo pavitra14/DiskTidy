@@ -2,56 +2,179 @@ import AppKit
 import Foundation
 import Observation
 import ServiceManagement
-import UserNotifications
+import SwiftUI
+import DiskTidyCore
+
+enum AppSection: String, CaseIterable, Identifiable {
+    case cleanup, explorer, treemap, largeFiles, duplicates, changes, systemData, settings
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .cleanup: "Cleanup"
+        case .explorer: "Explorer"
+        case .treemap: "Treemap"
+        case .largeFiles: "Large files"
+        case .duplicates: "Duplicates"
+        case .changes: "Changes"
+        case .systemData: "System Data"
+        case .settings: "Settings"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .cleanup: "sparkles"
+        case .explorer: "folder"
+        case .treemap: "square.grid.3x3.fill"
+        case .largeFiles: "doc.badge.ellipsis"
+        case .duplicates: "square.on.square"
+        case .changes: "chart.line.uptrend.xyaxis"
+        case .systemData: "internaldrive"
+        case .settings: "gearshape"
+        }
+    }
+
+    /// Matches `disktidy://open/<name>`.
+    static func from(urlName: String) -> AppSection? {
+        let n = urlName.lowercased().replacingOccurrences(of: "-", with: "")
+        return allCases.first { $0.rawValue.lowercased() == n || $0.title.lowercased().replacingOccurrences(of: " ", with: "") == n }
+    }
+}
+
+struct Settings: Codable, Equatable {
+    var scanIntervalDays = 7
+    var notifications = true
+    var appUnusedDays = 90
+    var projectStaleDays = 60
+    var downloadOldDays = 60
+    var autoClean = AutoCleanConfig()
+}
+
+struct ChangeRange: Equatable {
+    var old: ScanInfo
+    var new: ScanInfo
+}
 
 @MainActor
 @Observable
 final class AppModel {
-    static let interval: TimeInterval = 7 * 24 * 60 * 60
-    private static let lastScanKey = "lastScanDate"
-    private static let sizesKey = "previousSizes"
-    private static let snoozedKey = "snoozedUntil"
-    private static let historyKey = "freeSpaceHistory"
-    /// Only interrupt the user when there's something worth their time.
-    private static let notifyThreshold: Int64 = 2 * 1024 * 1024 * 1024
-    private static let lowDiskFraction = 0.15
-    private static let growthThreshold: Int64 = 50 * 1024 * 1024
+    static let shared = AppModel()
 
+    // UserDefaults keys. These match earlier versions, so history and snoozes carry over.
+    static let lastScanKey = "lastScanDate"
+    static let sizesKey = "previousSizes"
+    static let snoozedKey = "snoozedUntil"
+    static let historyKey = "freeSpaceHistory"
+    static let settingsKey = "settings.v1"
+
+    @ObservationIgnored let env: Env
+    @ObservationIgnored let isPreview: Bool
+    @ObservationIgnored var index: Index?
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored var entriesGeneration = 0
+
+    // Navigation
+    var section: AppSection = .cleanup
+    /// Bumped to ask the always-present menu bar label to open the main window.
+    var openWindowToken = 0
+
+    // Rules
+    var rules: [Rule] = []
+    var ruleProblems: [String] = []
+
+    // Cleanup
     var allSuggestions: [Suggestion] = []
-    var disk = Scanner.diskInfo()
+    var scanSkipped: [SkippedPath] = []
     var isScanning = false
-    var lastScan: Date? = UserDefaults.standard.object(forKey: AppModel.lastScanKey) as? Date
-    var launchAtLogin = SMAppService.mainApp.status == .enabled
-    var snoozed: [String: Date] = AppModel.loadSnoozed()
-    var history: [HistoryPoint] = AppModel.loadHistory()
-    var folders: [FolderUsage] = []
-    var isAnalyzingFolders = false
-    var foldersLoaded = false
+    var scanStatus = ""
+    var disk = DiskInfo.current()
+    var history: [HistoryPoint] = []
+    var lastScan: Date?
+    var snoozed: [String: Date] = [:]
+    var categoryFilter: Category?
+    var fullDiskAccess = FullDiskAccess.isGranted()
+    var settings = Settings()
+    var launchAtLogin = false
+    var lastAutoClean: [AutoCleanResult] = []
+    var toast: Toast?
 
-    private var timer: Timer?
+    // Explorer
+    var explorerScan: ScanInfo?
+    var explorerPath = ""
+    var explorerEntries: [FolderEntry] = []
+    var explorerTotal: Int64 = 0
+    var explorerSkipped: [SkippedPath] = []
+    var isExploring = false
+    var exploreProgress: WalkProgress?
+    var explorerStale = false
+    var largeFiles: [LargeFile] = []
 
-    // MARK: Derived state
+    // Changes
+    var changes: [FolderChange] = []
+    var changeRange: ChangeRange?
 
-    var nextScan: Date? { lastScan?.addingTimeInterval(Self.interval) }
+    // Duplicates
+    var dupeRoots: [URL] = []
+    var dupeGroups: [DuplicateGroup] = []
+    var dupeKeep: [String: String] = [:]
+    var isFindingDupes = false
+    var dupeStatus = ""
+    var dupeSearched = false
 
-    /// Suggestions the user hasn't snoozed or dismissed, best first.
+    // System Data and volumes
+    var systemData: SystemDataReport?
+    var isAnalyzingSystem = false
+    var volumes: [VolumeInfo] = []
+
+    init(env: Env = .live, preview: Bool = false) {
+        self.env = env
+        self.isPreview = preview
+        guard !preview else { return }
+        let (rules, problems) = RuleLoader.loadAll(env: env, builtInURL: RuleLoader.locateBuiltIn())
+        self.rules = rules
+        self.ruleProblems = problems
+        self.index = try? Index(url: Index.defaultURL(env: env))
+        self.lastScan = UserDefaults.standard.object(forKey: Self.lastScanKey) as? Date
+        self.snoozed = Self.loadSnoozed()
+        self.history = Self.loadHistory()
+        self.settings = Self.loadSettings()
+        self.launchAtLogin = SMAppService.mainApp.status == .enabled
+        self.volumes = Volumes.mounted()
+    }
+
+    // MARK: Derived
+
+    var thresholds: Thresholds {
+        var t = Thresholds.fromEnvironment()
+        t.appUnusedDays = settings.appUnusedDays
+        t.projectStaleDays = settings.projectStaleDays
+        t.downloadOldDays = settings.downloadOldDays
+        return t
+    }
+
+    var nextScan: Date? { lastScan?.addingTimeInterval(Double(settings.scanIntervalDays) * 86_400) }
+
     var suggestions: [Suggestion] {
         let now = Date()
         return allSuggestions.filter { (snoozed[$0.id] ?? .distantPast) <= now }
     }
+    var visibleSuggestions: [Suggestion] {
+        guard let c = categoryFilter else { return suggestions }
+        return suggestions.filter { $0.category == c }
+    }
     var hiddenCount: Int { allSuggestions.count - suggestions.count }
-
-    /// Safe items with a known size: what "clear all safe" would touch.
     var safeSuggestions: [Suggestion] { suggestions.filter { $0.risk == .safe && $0.bytes > 0 } }
     var totalReclaimable: Int64 { safeSuggestions.reduce(0) { $0 + $1.bytes } }
+    var totalFound: Int64 { suggestions.reduce(0) { $0 + $1.bytes } }
 
-    /// Top three safe, worthwhile items by score.
+    /// The top three safe, worthwhile items by score.
     var recommendedIDs: Set<String> {
-        Set(suggestions.filter { $0.risk == .safe && $0.bytes >= Rules.minimumBytes }.prefix(3).map(\.id))
+        Set(suggestions.filter { $0.risk == .safe && $0.bytes >= RuleLoader.minimumBytes }.prefix(3).map(\.id))
     }
 
     var fastestGrower: Suggestion? {
-        suggestions.filter { ($0.growth ?? 0) > Self.growthThreshold }.max { ($0.growth ?? 0) < ($1.growth ?? 0) }
+        suggestions.filter { ($0.growth ?? 0) > 50 << 20 }.max { ($0.growth ?? 0) < ($1.growth ?? 0) }
     }
 
     var trendText: String? {
@@ -63,12 +186,22 @@ final class AppModel {
         return "Free space \(delta >= 0 ? "up" : "down") \(formatBytes(abs(delta))) since \(since)"
     }
 
+    /// Categories present in the current suggestions, with their totals, for the filter chips.
+    var categoryTotals: [(category: Category, count: Int, bytes: Int64)] {
+        Category.allCases.compactMap { c in
+            let items = suggestions.filter { $0.category == c }
+            return items.isEmpty ? nil : (c, items.count, items.reduce(0) { $0 + $1.bytes })
+        }
+    }
+
     // MARK: Lifecycle
 
     func start() {
+        guard !isPreview else { return }
         requestNotificationPermission()
+        restoreLatestExplore()
         checkSchedule()
-        // Wake hourly; the scan itself only runs once 7 days have passed.
+        // Wake hourly; the scan itself only runs once the interval has passed.
         timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.checkSchedule() }
         }
@@ -76,38 +209,74 @@ final class AppModel {
 
     private func checkSchedule() {
         if let next = nextScan, next > Date() { return }
-        Task { await scan(notify: true) }
+        Task { await scan(weekly: true) }
     }
 
-    func scan(notify: Bool = false) async {
+    func refreshAccessState() {
+        guard !isPreview else { return }
+        fullDiskAccess = FullDiskAccess.isGranted()
+        volumes = Volumes.mounted()
+        disk = DiskInfo.current()
+    }
+
+    // MARK: Scanning
+
+    func scan(weekly: Bool = false) async {
         guard !isScanning else { return }
         isScanning = true
-        var found = await Scanner.scan()
+        defer { isScanning = false; scanStatus = "" }
+        refreshAccessState()
 
+        let env = self.env, rules = self.rules, th = thresholds, fda = fullDiskAccess
+        scanStatus = "Checking known locations…"
+        let report = await Task.detached { CleanupScanner(env: env, rules: rules, thresholds: th, fullDiskAccess: fda).scan() }.value
+        applyReport(report)
+
+        scanStatus = "Measuring your home folder…"
+        await takeBackgroundSnapshot()
+
+        recordHistory()
+        lastScan = Date()
+        UserDefaults.standard.set(lastScan, forKey: Self.lastScanKey)
+        if weekly {
+            await runAutoCleanIfEnabled()
+            postNotification()
+        }
+    }
+
+    private func applyReport(_ report: ScanReport) {
+        var found = report.suggestions
         // Compare with the previous scan so we can show what's growing.
         let previous = UserDefaults.standard.dictionary(forKey: Self.sizesKey) as? [String: Int64] ?? [:]
         for i in found.indices {
             if let old = previous[found[i].id] { found[i].growth = found[i].bytes - old }
         }
-        UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: found.map { ($0.id, $0.bytes) }),
-                                  forKey: Self.sizesKey)
+        UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: found.map { ($0.id, $0.bytes) }), forKey: Self.sizesKey)
         found.sort { $0.score > $1.score }
-
-        allSuggestions = found
-        disk = Scanner.diskInfo()
-        recordHistory()
-        lastScan = Date()
-        UserDefaults.standard.set(lastScan, forKey: Self.lastScanKey)
-        isScanning = false
-        if notify { postNotification() }
+        withAnimation(.spring(duration: 0.5)) {
+            allSuggestions = found
+            scanSkipped = report.skipped
+        }
+        disk = DiskInfo.current()
     }
 
-    func analyzeFolders() async {
-        guard !isAnalyzingFolders else { return }
-        isAnalyzingFolders = true
-        folders = await Scanner.biggestFolders()
-        foldersLoaded = true
-        isAnalyzingFolders = false
+    /// The weekly (and "Scan now") home snapshot. Skips Desktop and Documents so an unattended scan
+    /// never triggers a privacy prompt, and powers the Changes view.
+    private func takeBackgroundSnapshot() async {
+        guard let idx = index else { return }
+        let env = self.env, fda = fullDiskAccess
+        _ = await Task.detached {
+            ExplorerScanner(env: env, fullDiskAccess: fda).scan(.home, variant: .background, index: idx, progress: nil)
+        }.value
+        refreshChanges()
+    }
+
+    func refreshChanges() {
+        guard let idx = index, let pair = idx.comparablePair(root: env.home.path) else {
+            changes = []; changeRange = nil; return
+        }
+        changeRange = ChangeRange(old: pair.old, new: pair.new)
+        changes = idx.changes(old: pair.old.id, new: pair.new.id)
     }
 
     // MARK: Snooze / dismiss
@@ -127,18 +296,18 @@ final class AppModel {
         Self.saveSnoozed(snoozed)
     }
 
-    private static func loadSnoozed() -> [String: Date] {
+    static func loadSnoozed() -> [String: Date] {
         let raw = UserDefaults.standard.dictionary(forKey: snoozedKey) as? [String: Double] ?? [:]
         return raw.mapValues { Date(timeIntervalSince1970: $0) }
     }
 
-    private static func saveSnoozed(_ d: [String: Date]) {
+    static func saveSnoozed(_ d: [String: Date]) {
         UserDefaults.standard.set(d.mapValues { $0.timeIntervalSince1970 }, forKey: snoozedKey)
     }
 
-    // MARK: History
+    // MARK: History and settings
 
-    private static func loadHistory() -> [HistoryPoint] {
+    static func loadHistory() -> [HistoryPoint] {
         guard let data = UserDefaults.standard.data(forKey: historyKey) else { return [] }
         return (try? JSONDecoder().decode([HistoryPoint].self, from: data)) ?? []
     }
@@ -152,52 +321,17 @@ final class AppModel {
             history.append(point)
         }
         history = Array(history.suffix(60))
-        if let data = try? JSONEncoder().encode(history) {
-            UserDefaults.standard.set(data, forKey: Self.historyKey)
-        }
+        if let data = try? JSONEncoder().encode(history) { UserDefaults.standard.set(data, forKey: Self.historyKey) }
     }
 
-    // MARK: Actions
-
-    func runInTerminal(_ command: String) {
-        let escaped = command
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
-        let script = """
-        tell application "Terminal"
-            activate
-            do script "\(escaped)"
-        end tell
-        """
-        var error: NSDictionary?
-        NSAppleScript(source: script)?.executeAndReturnError(&error)
+    static func loadSettings() -> Settings {
+        guard let data = UserDefaults.standard.data(forKey: settingsKey),
+              let s = try? JSONDecoder().decode(Settings.self, from: data) else { return Settings() }
+        return s
     }
 
-    func copy(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-    }
-
-    private var allSafeCommand: String { safeSuggestions.map(\.command).joined(separator: "; ") }
-
-    func copyAllSafe() { copy(allSafeCommand) }
-
-    /// Opens Terminal with every safe command, after the user confirms the exact list.
-    func runAllSafe() {
-        let items = safeSuggestions
-        guard !items.isEmpty else { return }
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.messageText = "Run \(items.count) safe cleanup\(items.count == 1 ? "" : "s")?"
-        alert.informativeText = items.map { "• \($0.title) (\(formatBytes($0.bytes)))" }.joined(separator: "\n")
-            + "\n\nThey run in Terminal so you can watch. About \(formatBytes(totalReclaimable)) will be freed."
-        alert.addButton(withTitle: "Run in Terminal")
-        alert.addButton(withTitle: "Cancel")
-        if alert.runModal() == .alertFirstButtonReturn { runInTerminal(allSafeCommand) }
-    }
-
-    func reveal(_ path: String) {
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+    func saveSettings() {
+        if let data = try? JSONEncoder().encode(settings) { UserDefaults.standard.set(data, forKey: Self.settingsKey) }
     }
 
     func setLaunchAtLogin(_ on: Bool) {
@@ -209,25 +343,17 @@ final class AppModel {
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 
-    // MARK: Notifications
+    // MARK: Toasts
 
-    private var canNotify: Bool { Bundle.main.bundleIdentifier != nil }
-
-    private func requestNotificationPermission() {
-        guard canNotify else { return }
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    func showToast(_ message: String, isError: Bool = false, undo: [TrashRecord] = []) {
+        let t = Toast(message: message, isError: isError, undoRecords: undo)
+        withAnimation(.spring(duration: 0.4)) { toast = t }
+        let id = t.id
+        Task {
+            try? await Task.sleep(for: .seconds(8))
+            if self.toast?.id == id { withAnimation(.easeOut(duration: 0.3)) { self.toast = nil } }
+        }
     }
 
-    private func postNotification() {
-        guard canNotify, !suggestions.isEmpty else { return }
-        let total = suggestions.reduce(0) { $0 + $1.bytes }
-        let lowDisk = disk.total > 0 && Double(disk.free) / Double(disk.total) < Self.lowDiskFraction
-        guard total >= Self.notifyThreshold || lowDisk else { return }
-        let content = UNMutableNotificationContent()
-        content.title = lowDisk ? "Your disk is getting full" : "Weekly disk check"
-        content.body = "\(formatBytes(total)) can be reclaimed (\(formatBytes(totalReclaimable)) safely). Open DiskTidy for the commands."
-        content.sound = .default
-        let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
-        UNUserNotificationCenter.current().add(request)
-    }
+    func dismissToast() { withAnimation(.easeOut(duration: 0.25)) { toast = nil } }
 }

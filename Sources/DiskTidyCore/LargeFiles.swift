@@ -54,6 +54,9 @@ public struct LargeFile: Identifiable, Hashable, Sendable {
     public var modified: Date
     public var kind: FileKind
     public var id: String { path }
+    public init(path: String, bytes: Int64, modified: Date, kind: FileKind) {
+        self.path = path; self.bytes = bytes; self.modified = modified; self.kind = kind
+    }
     public var name: String { (path as NSString).lastPathComponent }
 }
 
