@@ -30,6 +30,7 @@ You need macOS 15+ and the Xcode Command Line Tools (`xcode-select --install`).
 
 ```bash
 ./build.sh            # builds DiskTidy.app and the bundled disktidy-cli
+./install.sh          # builds, then installs into /Applications and opens it
 ./scripts/test.sh     # runs the test suite
 ```
 

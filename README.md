@@ -64,15 +64,16 @@ You need **macOS 15 or later** and Apple's **command line tools** (the full Xcod
 ```bash
 xcode-select --install     # skip if you already have the command line tools
 git clone https://github.com/pavitra14/DiskTidy.git
-cd DiskTidy && ./build.sh && open DiskTidy.app
+cd DiskTidy && ./install.sh
 ```
 
-DiskTidy appears in your menu bar. Click it, then press **Scan now**.
+`install.sh` builds the app, copies it to `/Applications` and opens it. DiskTidy appears in your menu bar. Click it, then press **Scan now**.
 
 | To | Run |
 |---|---|
-| Keep it | `mv DiskTidy.app /Applications/`, then turn on **Open DiskTidy at login** in Settings |
-| Update it | `cd DiskTidy && git pull && ./build.sh && rm -rf /Applications/DiskTidy.app && mv DiskTidy.app /Applications/` (quit the running copy first; skip the last two steps if you never moved it) |
+| Start at login | Turn on **Open DiskTidy at login** in Settings |
+| Build without installing | `./build.sh`, which leaves `DiskTidy.app` in the repo folder |
+| Update it | `cd DiskTidy && git pull && ./install.sh` (it quits the running copy and replaces it) |
 | Remove it | `rm -rf /Applications/DiskTidy.app ~/Library/Application\ Support/DiskTidy && defaults delete dev.pavitra.DiskTidy` |
 
 **Good to know**

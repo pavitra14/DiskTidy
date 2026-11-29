@@ -194,22 +194,21 @@ disktidy-cli autoclean   # dry run</code></pre>
         <p class="measure">You need macOS 15 or later and Apple's command line tools. The full Xcode app isn't required.</p>
         <pre data-copy><code>xcode-select --install   # skip if you already have the command line tools
 git clone https://github.com/pavitra14/DiskTidy.git
-cd DiskTidy &amp;&amp; ./build.sh &amp;&amp; open DiskTidy.app</code></pre>
-        <p class="measure">DiskTidy appears in your menu bar. Click it, then press Scan now.</p>
+cd DiskTidy &amp;&amp; ./install.sh</code></pre>
+        <p class="measure">The script builds the app, copies it to Applications and opens it. DiskTidy appears in your menu bar. Click it, then press Scan now.</p>
 
         <h3>Why build it instead of downloading it?</h3>
         <p class="measure">A downloadable Mac app has to be signed and notarized, which needs Apple's paid developer account at $99 a year. I don't have one yet, so there is no download. An app you build yourself isn't blocked by Gatekeeper, and building takes a minute or two.</p>
 
         <div class="notes">
           <div>
-            <h3>Keep it</h3>
-            <pre data-copy><code>mv DiskTidy.app /Applications/</code></pre>
-            <p class="small">Then switch on Open DiskTidy at login in Settings.</p>
+            <h3>Start at login</h3>
+            <p class="small">Switch on Open DiskTidy at login in Settings. To build without installing, run ./build.sh and the app stays in the repo folder.</p>
           </div>
           <div>
             <h3>Update it</h3>
-            <pre data-copy><code>cd DiskTidy &amp;&amp; git pull &amp;&amp; ./build.sh &amp;&amp; rm -rf /Applications/DiskTidy.app &amp;&amp; mv DiskTidy.app /Applications/</code></pre>
-            <p class="small">Quit the running copy first. This replaces the copy in Applications, and macOS may ask for Full Disk Access again.</p>
+            <pre data-copy><code>cd DiskTidy &amp;&amp; git pull &amp;&amp; ./install.sh</code></pre>
+            <p class="small">It quits the running copy and replaces the one in Applications. macOS may ask for Full Disk Access again.</p>
           </div>
           <div>
             <h3>Remove it</h3>
