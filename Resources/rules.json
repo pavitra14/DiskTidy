@@ -1,0 +1,286 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "caches", "category": "system", "risk": "safe",
+      "title": "User caches",
+      "detail": "App caches in ~/Library/Caches, not counting Homebrew, pip and other tools listed separately. Apps rebuild them as needed.",
+      "paths": ["~/Library/Caches"],
+      "command": "rm -rf ~/Library/Caches/*"
+    },
+    {
+      "id": "logs", "category": "system", "risk": "safe",
+      "title": "User logs",
+      "detail": "Old log files and crash reports in ~/Library/Logs.",
+      "paths": ["~/Library/Logs"],
+      "command": "rm -rf ~/Library/Logs/*"
+    },
+    {
+      "id": "trash", "category": "system", "risk": "review",
+      "title": "Trash",
+      "detail": "Files you already deleted but haven't emptied.",
+      "paths": ["~/.Trash"],
+      "command": "osascript -e 'tell application \"Finder\" to empty trash'"
+    },
+    {
+      "id": "ios-updates", "category": "system", "risk": "safe",
+      "title": "iPhone/iPad software updates",
+      "detail": "Downloaded iOS update files kept by Finder. They download again if needed.",
+      "paths": ["~/Library/iTunes/iPhone Software Updates", "~/Library/iTunes/iPad Software Updates"],
+      "command": "rm -rf ~/Library/iTunes/iPhone\\ Software\\ Updates ~/Library/iTunes/iPad\\ Software\\ Updates"
+    },
+    {
+      "id": "macos-installers", "category": "system", "risk": "review",
+      "title": "macOS installer apps",
+      "detail": "Leftover 'Install macOS …' apps, usually 12 GB or more each. Asks for your password.",
+      "paths": ["/Applications/Install macOS*.app"],
+      "command": "sudo rm -rf /Applications/Install\\ macOS*.app"
+    },
+    {
+      "id": "xcode-derived", "category": "devtools", "risk": "safe",
+      "title": "Xcode DerivedData",
+      "detail": "Build products and indexes. Xcode regenerates them.",
+      "paths": ["~/Library/Developer/Xcode/DerivedData"],
+      "command": "rm -rf ~/Library/Developer/Xcode/DerivedData/*",
+      "autoClean": { "kind": "deleteContents", "paths": ["~/Library/Developer/Xcode/DerivedData"] }
+    },
+    {
+      "id": "xcode-devsupport", "category": "devtools", "risk": "safe",
+      "title": "Xcode device support files",
+      "detail": "Debug symbols for devices you've plugged in. Re-created the next time you connect them.",
+      "paths": ["~/Library/Developer/Xcode/iOS DeviceSupport", "~/Library/Developer/Xcode/watchOS DeviceSupport", "~/Library/Developer/Xcode/tvOS DeviceSupport"],
+      "command": "rm -rf ~/Library/Developer/Xcode/*\\ DeviceSupport/*",
+      "autoClean": { "kind": "deleteContents", "paths": ["~/Library/Developer/Xcode/iOS DeviceSupport", "~/Library/Developer/Xcode/watchOS DeviceSupport", "~/Library/Developer/Xcode/tvOS DeviceSupport"] }
+    },
+    {
+      "id": "xcode-archives", "category": "devtools", "risk": "review",
+      "title": "Xcode Archives",
+      "detail": "Archived app builds with their debug symbols. Keep archives of versions you've shipped; older ones can go. Opens the folder.",
+      "paths": ["~/Library/Developer/Xcode/Archives"],
+      "command": "open ~/Library/Developer/Xcode/Archives"
+    },
+    {
+      "id": "simulators", "category": "devtools", "risk": "safe", "estimated": true,
+      "title": "Unavailable iOS simulators",
+      "detail": "Simulators left over from old Xcode versions. The size shown is the whole simulator folder, an upper bound of what this frees.",
+      "paths": ["~/Library/Developer/CoreSimulator"],
+      "command": "xcrun simctl delete unavailable"
+    },
+    {
+      "id": "homebrew", "category": "devtools", "risk": "safe", "probe": "brew-cleanup",
+      "title": "Homebrew downloads and old versions",
+      "detail": "Cached bottles and outdated formula versions. The size comes from 'brew cleanup --dry-run' when Homebrew is available.",
+      "paths": ["~/Library/Caches/Homebrew"],
+      "command": "brew cleanup --prune=all",
+      "autoClean": { "kind": "run", "argv": ["brew", "cleanup", "--prune=all"] }
+    },
+    {
+      "id": "npm", "category": "devtools", "risk": "safe",
+      "title": "npm cache",
+      "detail": "Downloaded packages in ~/.npm.",
+      "paths": ["~/.npm/_cacache"],
+      "command": "npm cache clean --force",
+      "autoClean": { "kind": "run", "argv": ["npm", "cache", "clean", "--force"] }
+    },
+    {
+      "id": "yarn", "category": "devtools", "risk": "safe",
+      "title": "Yarn cache",
+      "detail": "Downloaded packages.",
+      "paths": ["~/Library/Caches/Yarn", "~/.yarn/berry/cache"],
+      "command": "yarn cache clean"
+    },
+    {
+      "id": "pnpm", "category": "devtools", "risk": "safe",
+      "title": "pnpm store (unreferenced packages)",
+      "detail": "Prunes packages no project uses anymore.",
+      "paths": ["~/Library/pnpm/store"],
+      "command": "pnpm store prune",
+      "autoClean": { "kind": "run", "argv": ["pnpm", "store", "prune"] }
+    },
+    {
+      "id": "bun", "category": "devtools", "risk": "safe",
+      "title": "Bun package cache",
+      "detail": "Downloaded packages.",
+      "paths": ["~/.bun/install/cache"],
+      "command": "bun pm cache rm"
+    },
+    {
+      "id": "pip", "category": "devtools", "risk": "safe",
+      "title": "pip cache",
+      "detail": "Downloaded wheels and source archives.",
+      "paths": ["~/Library/Caches/pip"],
+      "command": "pip cache purge",
+      "autoClean": { "kind": "run", "argv": ["pip", "cache", "purge"] }
+    },
+    {
+      "id": "uv", "category": "devtools", "risk": "safe",
+      "title": "uv cache",
+      "detail": "Downloaded Python packages and built wheels.",
+      "paths": ["~/.cache/uv", "~/Library/Caches/uv"],
+      "command": "uv cache clean",
+      "autoClean": { "kind": "run", "argv": ["uv", "cache", "clean"] }
+    },
+    {
+      "id": "conda", "category": "devtools", "risk": "safe",
+      "title": "Conda package cache",
+      "detail": "Downloaded conda packages and tarballs. Environments are not touched.",
+      "paths": ["~/miniconda3/pkgs", "~/anaconda3/pkgs", "~/miniforge3/pkgs", "~/.conda/pkgs"],
+      "command": "conda clean --all --yes"
+    },
+    {
+      "id": "gradle", "category": "devtools", "risk": "safe",
+      "title": "Gradle caches",
+      "detail": "Downloaded dependencies. Re-downloaded on the next build.",
+      "paths": ["~/.gradle/caches"],
+      "command": "rm -rf ~/.gradle/caches"
+    },
+    {
+      "id": "maven", "category": "devtools", "risk": "review",
+      "title": "Maven local repository",
+      "detail": "Downloaded artifacts. Re-downloaded when needed, but locally installed snapshots are lost.",
+      "paths": ["~/.m2/repository"],
+      "command": "rm -rf ~/.m2/repository"
+    },
+    {
+      "id": "go-build", "category": "devtools", "risk": "safe",
+      "title": "Go build cache",
+      "detail": "Compiled packages. Rebuilt on demand.",
+      "paths": ["~/Library/Caches/go-build"],
+      "command": "go clean -cache",
+      "autoClean": { "kind": "run", "argv": ["go", "clean", "-cache"] }
+    },
+    {
+      "id": "go-mod", "category": "devtools", "risk": "review",
+      "title": "Go module cache",
+      "detail": "Downloaded modules. Re-downloaded on the next build, which needs network access.",
+      "paths": ["~/go/pkg/mod"],
+      "command": "go clean -modcache"
+    },
+    {
+      "id": "cocoapods", "category": "devtools", "risk": "safe",
+      "title": "CocoaPods cache",
+      "detail": "Downloaded pod sources.",
+      "paths": ["~/Library/Caches/CocoaPods"],
+      "command": "pod cache clean --all"
+    },
+    {
+      "id": "cocoapods-specs", "category": "devtools", "risk": "review",
+      "title": "CocoaPods spec repos",
+      "detail": "The local copy of the specs repo. It is cloned again on the next 'pod install', which can take a while.",
+      "paths": ["~/.cocoapods/repos"],
+      "command": "rm -rf ~/.cocoapods/repos"
+    },
+    {
+      "id": "cargo", "category": "devtools", "risk": "safe",
+      "title": "Cargo registry cache",
+      "detail": "Downloaded crate archives and sources.",
+      "paths": ["~/.cargo/registry/cache", "~/.cargo/registry/src"],
+      "command": "rm -rf ~/.cargo/registry/cache ~/.cargo/registry/src"
+    },
+    {
+      "id": "rustup", "category": "devtools", "risk": "review",
+      "title": "Rust toolchains",
+      "detail": "Installed Rust toolchains. Lists them so you can remove ones you don't use.",
+      "paths": ["~/.rustup/toolchains"],
+      "command": "rustup toolchain list"
+    },
+    {
+      "id": "nvm", "category": "devtools", "risk": "review",
+      "title": "Node versions (nvm)",
+      "detail": "Installed Node.js versions. Lists them so you can uninstall ones you don't use.",
+      "paths": ["~/.nvm/versions"],
+      "command": "nvm ls"
+    },
+    {
+      "id": "flutter-pub", "category": "devtools", "risk": "safe",
+      "title": "Dart/Flutter pub cache",
+      "detail": "Downloaded packages.",
+      "paths": ["~/.pub-cache"],
+      "command": "dart pub cache clean --force"
+    },
+    {
+      "id": "gems", "category": "devtools", "risk": "review",
+      "title": "Ruby gems",
+      "detail": "Installed gems. 'gem cleanup' removes old versions.",
+      "paths": ["~/.gem"],
+      "command": "gem cleanup"
+    },
+    {
+      "id": "jetbrains", "category": "devtools", "risk": "safe",
+      "title": "JetBrains IDE caches",
+      "detail": "Indexes and caches for IntelliJ, PyCharm, WebStorm and friends. Rebuilt on next open.",
+      "paths": ["~/Library/Caches/JetBrains"],
+      "command": "rm -rf ~/Library/Caches/JetBrains/*"
+    },
+    {
+      "id": "vscode", "category": "devtools", "risk": "safe",
+      "title": "VS Code caches",
+      "detail": "Cached data, downloaded extension packages and logs. Settings and extensions are not touched.",
+      "paths": ["~/Library/Application Support/Code/CachedData", "~/Library/Application Support/Code/CachedExtensionVSIXs", "~/Library/Application Support/Code/logs"],
+      "command": "rm -rf ~/Library/Application\\ Support/Code/CachedData ~/Library/Application\\ Support/Code/CachedExtensionVSIXs ~/Library/Application\\ Support/Code/logs"
+    },
+    {
+      "id": "android-avd", "category": "devtools", "risk": "careful",
+      "title": "Android emulators (AVDs)",
+      "detail": "Emulator disks. Deleting one loses the apps and data inside it. Opens the folder.",
+      "paths": ["~/.android/avd"],
+      "command": "open ~/.android/avd"
+    },
+    {
+      "id": "android-sdk", "category": "devtools", "risk": "review",
+      "title": "Android SDK",
+      "detail": "System images, platforms and build tools. Remove old ones from Android Studio's SDK Manager. Opens the folder.",
+      "paths": ["~/Library/Android/sdk"],
+      "command": "open ~/Library/Android/sdk"
+    },
+    {
+      "id": "docker", "category": "devtools", "risk": "careful", "estimated": true, "probe": "docker-reclaimable",
+      "title": "Docker images, containers and volumes",
+      "detail": "Removes ALL unused images and volumes. Volumes may hold database data. When Docker is running the size is what Docker reports as reclaimable.",
+      "paths": ["~/Library/Containers/com.docker.docker/Data"],
+      "command": "docker system prune -a --volumes"
+    },
+    {
+      "id": "ollama", "category": "ai", "risk": "careful",
+      "title": "Ollama models",
+      "detail": "Language models you've pulled. Models can be large and slow to download again. List them, then remove the ones you don't use.",
+      "paths": ["~/.ollama/models"],
+      "command": "ollama list"
+    },
+    {
+      "id": "huggingface", "category": "ai", "risk": "review",
+      "title": "Hugging Face model cache",
+      "detail": "Downloaded models and datasets. They are fetched again when a script needs them.",
+      "paths": ["~/.cache/huggingface"],
+      "command": "huggingface-cli delete-cache"
+    },
+    {
+      "id": "lmstudio", "category": "ai", "risk": "careful",
+      "title": "LM Studio models",
+      "detail": "Models downloaded through LM Studio. Opens the folder.",
+      "paths": ["~/.lmstudio/models", "~/.cache/lm-studio/models"],
+      "command": "open ~/.lmstudio/models"
+    },
+    {
+      "id": "slack", "category": "apps", "risk": "safe",
+      "title": "Slack cache",
+      "detail": "Cached images and files. Slack downloads them again as needed.",
+      "paths": ["~/Library/Application Support/Slack/Cache", "~/Library/Application Support/Slack/Service Worker/CacheStorage", "~/Library/Application Support/Slack/Code Cache"],
+      "command": "rm -rf ~/Library/Application\\ Support/Slack/Cache ~/Library/Application\\ Support/Slack/Service\\ Worker/CacheStorage ~/Library/Application\\ Support/Slack/Code\\ Cache"
+    },
+    {
+      "id": "discord", "category": "apps", "risk": "safe",
+      "title": "Discord cache",
+      "detail": "Cached media. Discord downloads it again as needed.",
+      "paths": ["~/Library/Application Support/discord/Cache", "~/Library/Application Support/discord/Code Cache"],
+      "command": "rm -rf ~/Library/Application\\ Support/discord/Cache ~/Library/Application\\ Support/discord/Code\\ Cache"
+    },
+    {
+      "id": "ios-backups", "category": "backups", "risk": "careful",
+      "title": "iPhone/iPad backups",
+      "detail": "Old device backups. Open the folder and delete ones you no longer need.",
+      "paths": ["~/Library/Application Support/MobileSync/Backup"],
+      "command": "open ~/Library/Application\\ Support/MobileSync/Backup"
+    }
+  ]
+}
