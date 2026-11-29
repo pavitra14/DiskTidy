@@ -18,6 +18,7 @@
 <p align="center">
   <a href="https://pavitra14.github.io/DiskTidy/"><strong>Website</strong></a> &nbsp;&nbsp;
   <a href="#build-it-in-three-commands"><strong>Build it</strong></a> &nbsp;&nbsp;
+  <a href="https://pavitra.dev/blog/building-disktidy"><strong>Why I built it</strong></a> &nbsp;&nbsp;
   <a href="docs/DESIGN.md"><strong>How it works</strong></a>
 </p>
 
