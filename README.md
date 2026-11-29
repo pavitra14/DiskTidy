@@ -48,6 +48,20 @@ OmniDiskSweeper and DaisyDisk tell you *where* your space is. DiskTidy does that
   <img src="docs/screenshots/systemData-dark.png" alt="System Data" width="420">
 </p>
 
+## Keyboard
+
+| Keys | Does |
+|---|---|
+| ↑ ↓ | Move through the suggestions |
+| → ← | Open or close the highlighted suggestion |
+| Return or Space | Open or close it |
+| Esc | Let go of the list |
+| ⌘R | Scan now |
+| ⌘. | Cancel a scan or a duplicate search (nothing partial is ever saved or shown) |
+| ⌘F | Filter large files |
+| ⌘↑ | Up one folder in the Explorer |
+| ⌘⌫ | Move the selected Explorer items to the Trash |
+
 ## Honest numbers
 
 - Sizes are **allocated** size (what the disk really uses), hard links are counted once, and symlinks are never followed.
