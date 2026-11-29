@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DiskTidy: see where your Mac's space went</title>
+  <meta name="description" content="A free, open-source Mac menu bar app that ranks what's safe to clear, shows every folder by size, and checks in weekly. Nothing leaves your Mac.">
+  <link rel="canonical" href="https://pavitra14.github.io/DiskTidy/">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fbfbfa" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#101214" media="(prefers-color-scheme: dark)">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="DiskTidy: see where your Mac's space went">
+  <meta property="og:description" content="Ranks what's safe to clear, shows every folder by size, checks in weekly. Free, open source, nothing leaves your Mac.">
+  <meta property="og:url" content="https://pavitra14.github.io/DiskTidy/">
+  <meta property="og:image" content="https://pavitra14.github.io/DiskTidy/assets/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="600">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "DiskTidy",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "macOS 15 or later",
+    "description": "A Mac menu bar app that ranks what's safe to clear, shows every folder by size, and checks in weekly.",
+    "url": "https://pavitra14.github.io/DiskTidy/",
+    "codeRepository": "https://github.com/pavitra14/DiskTidy",
+    "license": "https://opensource.org/licenses/MIT",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="#top"><img src="assets/icon-512.png" alt="" width="28" height="28"><span>DiskTidy</span></a>
+      <nav aria-label="Primary">
+        <a href="#install">Install</a>
+        <a href="https://github.com/pavitra14/DiskTidy">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="wrap">
+        <h1>See where your Mac's space went.</h1>
+        <p class="lede">Then clear what's safe. Free, open source, and nothing leaves your Mac.</p>
+        <p class="actions">
+          <a class="btn primary" href="#install">Build it in three commands</a>
+          <a class="btn" href="https://github.com/pavitra14/DiskTidy">View on GitHub</a>
+        </p>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="assets/cleanup-dark.jpg">
+          <img class="shot" src="assets/cleanup-light.jpg" width="1600" height="1076"
+               alt="DiskTidy's Cleanup screen: a storage bar for the whole disk and a ranked list of things you can clear, each labelled Safe, Review or Careful.">
+        </picture>
+      </div>
+    </section>
+
+    <section class="band" id="explore" aria-labelledby="explore-h">
+      <div class="wrap">
+        <div class="copy">
+          <h2 id="explore-h">Every folder, by size</h2>
+          <p>Measure your home folder, the whole disk or any drive. A 21 GB home folder took 1.4 seconds on my Mac.</p>
+          <ul>
+            <li>Drill into any folder. The bars always add up to the total.</li>
+            <li>Reveal in Finder, or move to the Trash with Undo.</li>
+            <li>The treemap draws the same scan as proportional tiles.</li>
+          </ul>
+        </div>
+        <div class="pair">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="assets/explorer-dark.jpg">
+            <img class="shot" src="assets/explorer-light.jpg" width="1600" height="1077" loading="lazy"
+                 alt="The Explorer: folders listed largest first with a size bar, a percentage and a size for each.">
+          </picture>
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="assets/treemap-dark.jpg">
+            <img class="shot" src="assets/treemap-light.jpg" width="1600" height="1077" loading="lazy"
+                 alt="The treemap: the same folders drawn as tiles whose area matches their size.">
+          </picture>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="ranked" aria-labelledby="ranked-h">
+      <div class="wrap split">
+        <div class="copy">
+          <h2 id="ranked-h">Told what to do, not just where</h2>
+          <p>DiskTidy knows 39 space hogs: caches, Xcode, Homebrew, npm, Docker, Ollama models, stale <code>node_modules</code>, old installers, apps you never open. Each one is ranked and labelled.</p>
+        </div>
+        <div class="stack">
+          <dl class="risks">
+            <div><dt class="safe">Safe</dt><dd>Rebuilds by itself. Nothing you made is lost.</dd></div>
+            <div><dt class="review">Review</dt><dd>Probably fine, but look at what's in it first.</dd></div>
+            <div><dt class="careful">Careful</dt><dd>Can delete something you want to keep.</dd></div>
+          </dl>
+          <p class="small">Every suggestion shows the exact command. Copy it, run it in Terminal, or move the listed files to the Trash.</p>
+          <pre data-copy><code>rm -rf ~/Library/Developer/Xcode/DerivedData/*</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="changes" aria-labelledby="changes-h">
+      <div class="wrap split">
+        <div class="copy">
+          <h2 id="changes-h">Catch what's growing</h2>
+          <p>DiskTidy compares your home folder between scans and shows which folders grew. A scan that couldn't read a folder is never compared with one that could, so granting access never looks like gigabytes of growth.</p>
+        </div>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="assets/changes-dark.jpg">
+          <img class="shot" src="assets/changes-light.jpg" width="1600" height="1077" loading="lazy"
+               alt="The Changes screen: a free-space chart with axes, then folders that grew and shrank since the last scan.">
+        </picture>
+      </div>
+    </section>
+
+    <section class="band" id="weekly" aria-labelledby="weekly-h">
+      <div class="wrap split reverse">
+        <div class="copy">
+          <h2 id="weekly-h">It checks in for you</h2>
+          <p>A weekly scan runs from the menu bar. You only hear from it when there's a lot to clear or the disk is getting full.</p>
+          <p>Auto-clean is off by default. If you turn it on, it runs only the safe cleanups you tick, and logs every run.</p>
+        </div>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="assets/popover-dark.jpg">
+          <img class="shot narrow" src="assets/popover-light.jpg" width="760" height="599" loading="lazy"
+               alt="The menu bar popover: how much can be cleared, the storage bar and the top three suggestions.">
+        </picture>
+      </div>
+    </section>
+
+    <section class="band" id="copies" aria-labelledby="copies-h">
+      <div class="wrap split">
+        <div class="copy">
+          <h2 id="copies-h">Find the copies</h2>
+          <p>Search the folders you choose for identical files. Keep one and move the rest to the Trash, or replace the extra copies with APFS clones so every name keeps working and the space comes back.</p>
+        </div>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="assets/duplicates-dark.jpg">
+          <img class="shot" src="assets/duplicates-light.jpg" width="1600" height="1077" loading="lazy"
+               alt="The Duplicates screen: groups of identical files with the copy to keep selected.">
+        </picture>
+      </div>
+    </section>
+
+    <section class="band" id="trust" aria-labelledby="trust-h">
+      <div class="wrap">
+        <h2 id="trust-h">Built to be trusted</h2>
+        <ul class="facts">
+          <li><strong>Trash first, with Undo.</strong> Nothing is deleted outright unless you run a command yourself.</li>
+          <li><strong>One safety check.</strong> Every removal passes it. It refuses system folders, your home folder, credentials and Apple's own apps.</li>
+          <li><strong>Honest numbers.</strong> Folders macOS won't let it read are reported as skipped, never counted as empty.</li>
+          <li><strong>Local only.</strong> No network calls, no accounts, no analytics. This page loads no trackers either.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" id="build" aria-labelledby="build-h">
+      <div class="wrap">
+        <h2 id="build-h">For people who build things</h2>
+        <p class="measure">The same engine ships as a command line tool, and cleanups are plain JSON, so adding one takes a pull request and no Swift.</p>
+        <div class="code-pair">
+          <pre data-copy><code>disktidy-cli scan
+disktidy-cli explore home --top 15
+disktidy-cli diff
+disktidy-cli dupes ~/Downloads
+disktidy-cli autoclean   # dry run</code></pre>
+          <pre data-copy><code>{
+  "id": "npm",
+  "title": "npm cache",
+  "category": "devtools",
+  "risk": "safe",
+  "paths": ["~/.npm/_cacache"],
+  "command": "npm cache clean --force"
+}</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="band install" id="install" aria-labelledby="install-h">
+      <div class="wrap">
+        <h2 id="install-h">Build it in three commands</h2>
+        <p class="measure">You need macOS 15 or later and Apple's command line tools. The full Xcode app isn't required.</p>
+        <pre data-copy><code>xcode-select --install   # skip if you already have the command line tools
+git clone https://github.com/pavitra14/DiskTidy.git
+cd DiskTidy &amp;&amp; ./build.sh &amp;&amp; open DiskTidy.app</code></pre>
+        <p class="measure">DiskTidy appears in your menu bar. Click it, then press Scan now.</p>
+
+        <h3>Why build it instead of downloading it?</h3>
+        <p class="measure">A downloadable Mac app has to be signed and notarized, which needs Apple's paid developer account at $99 a year. I don't have one yet, so there is no download. An app you build yourself isn't blocked by Gatekeeper, and building takes a minute or two.</p>
+
+        <div class="notes">
+          <div>
+            <h3>Keep it</h3>
+            <pre data-copy><code>mv DiskTidy.app /Applications/</code></pre>
+            <p class="small">Then switch on Open DiskTidy at login in Settings.</p>
+          </div>
+          <div>
+            <h3>Update it</h3>
+            <pre data-copy><code>cd DiskTidy &amp;&amp; git pull &amp;&amp; ./build.sh</code></pre>
+            <p class="small">Quit the running copy first.</p>
+          </div>
+          <div>
+            <h3>Remove it</h3>
+            <pre data-copy><code>rm -rf /Applications/DiskTidy.app
+rm -rf ~/Library/Application\ Support/DiskTidy
+defaults delete dev.pavitra.DiskTidy</code></pre>
+          </div>
+        </div>
+
+        <h3>Good to know</h3>
+        <ul class="facts plain">
+          <li><strong>Full Disk Access is optional.</strong> Without it, Mail, Messages and other apps' data are skipped and reported. Because you build the app yourself, macOS ties that permission to this exact build, so rebuilding may ask you to grant it again.</li>
+          <li><strong>Copying a built app to another Mac?</strong> macOS may block it. Open System Settings, then Privacy &amp; Security, and choose Open Anyway, or run <code>xattr -dr com.apple.quarantine DiskTidy.app</code>.</li>
+          <li><strong>The first run asks for permission</strong> to control Terminal and Finder, and to send notifications, only when you use those features.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap">
+      <p>
+        <a href="https://github.com/pavitra14/DiskTidy">Source on GitHub</a>
+        <a href="https://github.com/pavitra14/DiskTidy/issues/new">Report a problem</a>
+        <a href="https://github.com/pavitra14/DiskTidy/blob/main/docs/DESIGN.md">How it works</a>
+        <a href="https://github.com/pavitra14/DiskTidy/blob/main/LICENSE">MIT license</a>
+      </p>
+      <p class="small">Screenshots show sample data. DiskTidy is not affiliated with Apple.</p>
+    </div>
+  </footer>
+
+  <script src="site.js" defer></script>
+</body>
+</html>
