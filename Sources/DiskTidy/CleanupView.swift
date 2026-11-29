@@ -20,7 +20,7 @@ struct CleanupView: View {
         }
         .scrollContentBackground(.hidden)
         .onChange(of: model.focusedSuggestionID) { _, id in
-            if let id { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .center) } }
+            if model.keyboardNavigating, let id { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id) } }
         }
         }
     }
@@ -93,7 +93,6 @@ struct CleanupHeader: View {
             }
             .buttonStyle(.borderedProminent).tint(Theme.accent)
             .disabled(model.isScanning)
-            .keyboardShortcut("r")
             if model.isScanning {
                 Button(model.isCancelling ? "Cancelling…" : "Cancel") { model.cancelScan() }
                     .buttonStyle(.bordered)
@@ -157,13 +156,15 @@ struct SuggestionLists: View {
 
     private func handleKey(_ key: KeyEquivalent) -> KeyPress.Result {
         guard !model.navigableSuggestionIDs.isEmpty else { return .ignored }
+        model.hoveredSuggestionID = nil
+        model.keyboardNavigating = true
         switch key {
         case .downArrow: model.moveFocus(1)
         case .upArrow: model.moveFocus(-1)
         case .rightArrow: if let id = model.focusedSuggestionID { model.setExpanded(id, true) }
         case .leftArrow: if let id = model.focusedSuggestionID { model.setExpanded(id, false) }
         case .return, .space: if let id = model.focusedSuggestionID { model.toggleExpanded(id) }
-        case .escape: model.focusedSuggestionID = nil
+        case .escape: model.focusedSuggestionID = nil; model.keyboardNavigating = false
         default: return .ignored
         }
         return .handled
@@ -254,7 +255,7 @@ struct SuggestionRow: View {
     @State private var hovering = false
 
     private var expanded: Bool { model.expandedSuggestionIDs.contains(s.id) }
-    private var focused: Bool { model.focusedSuggestionID == s.id }
+    private var focused: Bool { model.keyboardNavigating && model.focusedSuggestionID == s.id }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -268,14 +269,14 @@ struct SuggestionRow: View {
         .id(s.id)
         .onHover { inside in
             hovering = inside
-            if inside { model.hoveredSuggestionID = s.id } else if model.hoveredSuggestionID == s.id { model.hoveredSuggestionID = nil }
+            if inside { model.keyboardNavigating = false; model.hoveredSuggestionID = s.id } else if model.hoveredSuggestionID == s.id { model.hoveredSuggestionID = nil }
         }
         .onAppear { if selection.isEmpty { selection = Set(s.items.map(\.path)) } }
         .animation(.easeOut(duration: 0.2), value: expanded)
     }
 
     private var header: some View {
-        Button { model.focusedSuggestionID = s.id; model.toggleExpanded(s.id) } label: {
+        Button { model.keyboardNavigating = false; model.focusedSuggestionID = s.id; model.toggleExpanded(s.id) } label: {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Image(systemName: s.category.symbol).foregroundStyle(.secondary).frame(width: 22)
                 VStack(alignment: .leading, spacing: 3) {

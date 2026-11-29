@@ -23,7 +23,7 @@ public enum Shell {
     public struct Result: Sendable { public var status: Int32; public var stdout: String }
 
     public enum Outcome: Sendable {
-        case notFound, launchFailed, timedOut
+        case notFound, launchFailed, timedOut, cancelled
         case finished(Result)
     }
 
@@ -38,14 +38,14 @@ public enum Shell {
     /// Returns nil if the tool is missing, fails to launch, or doesn't finish within `timeout`
     /// seconds (it is terminated, then killed). A hung Docker daemon must never hang a scan.
     public static func run(_ argv: [String], home: URL = FileManager.default.homeDirectoryForCurrentUser,
-                           timeout: TimeInterval = 20) -> Result? {
-        if case .finished(let r) = runDetailed(argv, home: home, timeout: timeout) { return r }
+                           timeout: TimeInterval = 20, cancel: CancelToken? = nil) -> Result? {
+        if case .finished(let r) = runDetailed(argv, home: home, timeout: timeout, cancel: cancel) { return r }
         return nil
     }
 
     /// Like `run`, but says *why* there was no result.
     public static func runDetailed(_ argv: [String], home: URL = FileManager.default.homeDirectoryForCurrentUser,
-                                   timeout: TimeInterval = 20) -> Outcome {
+                                   timeout: TimeInterval = 20, cancel: CancelToken? = nil) -> Outcome {
         guard let first = argv.first, let exe = which(first, home: home) else { return .notFound }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: exe)
@@ -75,11 +75,18 @@ public enum Shell {
             return .launchFailed
         }
 
-        if done.wait(timeout: .now() + timeout) == .timedOut {
+        // Wait in short slices so a cancel (or the deadline) stops the tool within a moment.
+        let deadline = Date().addingTimeInterval(timeout)
+        var stopReason: Outcome?
+        while done.wait(timeout: .now() + 0.1) == .timedOut {
+            if cancel?.isCancelled == true { stopReason = .cancelled; break }
+            if Date() >= deadline { stopReason = .timedOut; break }
+        }
+        if let stopReason {
             p.terminate()
             if done.wait(timeout: .now() + 2) == .timedOut { kill(p.processIdentifier, SIGKILL); _ = done.wait(timeout: .now() + 2) }
             out.fileHandleForReading.readabilityHandler = nil
-            return .timedOut
+            return stopReason
         }
         out.fileHandleForReading.readabilityHandler = nil
         if let rest = try? out.fileHandleForReading.readToEnd() { buffer.append(rest) }

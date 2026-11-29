@@ -180,3 +180,36 @@ import Testing
         #expect(script.contains("\\\"echo pwned\\\""), "the injected quotes must stay escaped inside one string literal")
     }
 }
+
+
+@Suite struct CancellableToolTests {
+    @Test func cancelStopsASlowToolWithinAMoment() {
+        let token = CancelToken()
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { token.cancel() }
+        let start = Date()
+        let outcome = Shell.runDetailed(["/bin/sleep", "10"], timeout: 20, cancel: token)
+        if case .cancelled = outcome {} else { Issue.record("expected cancelled, got \(outcome)") }
+        #expect(Date().timeIntervalSince(start) < 3, "Cancel must not wait for the tool (or its 20 s deadline)")
+    }
+
+    @Test func aToolThatFinishesBeforeTheCancelIsUnaffected() {
+        let token = CancelToken()
+        if case .finished(let r) = Shell.runDetailed(["/bin/echo", "ok"], cancel: token) { #expect(r.stdout == "ok\n") }
+        else { Issue.record("expected finished") }
+    }
+
+    @Test func aTokenCancelledBeforehandStopsAtOnce() {
+        let token = CancelToken(); token.cancel()
+        let start = Date()
+        if case .cancelled = Shell.runDetailed(["/bin/sleep", "10"], cancel: token) {} else { Issue.record("expected cancelled") }
+        #expect(Date().timeIntervalSince(start) < 3)
+    }
+
+    @Test func probesStopWhenCancelled() {
+        // A missing tool returns nil at once; the point is that passing a cancelled token never hangs or crashes.
+        let t = TempHome()
+        let token = CancelToken(); token.cancel()
+        _ = Probes.run("docker-reclaimable", env: t.env, cancel: token)
+        _ = Probes.run("brew-cleanup", env: t.env, cancel: token)
+    }
+}

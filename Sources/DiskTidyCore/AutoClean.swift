@@ -86,6 +86,7 @@ public struct AutoCleaner: Sendable {
             switch Shell.runDetailed(argv, home: env.home, timeout: runTimeout) {
             case .notFound: return result(.skipped("\(tool) is not installed"))
             case .launchFailed: return result(.failed("could not launch \(tool)"))
+            case .cancelled: return result(.skipped("cancelled"))
             case .timedOut:
                 log(rule, action: argv.joined(separator: " "), freed: 0, failures: 1)
                 return result(.failed("timed out after \(Int(runTimeout / 60)) minutes"))

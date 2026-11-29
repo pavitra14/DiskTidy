@@ -25,6 +25,8 @@ enum Fixtures {
         m.history = points
         m.allSuggestions = suggestions()
         // Show the keyboard focus ring, an open row, and the storage bar's linked highlight.
+        // DISKTIDY_PREVIEW_MOUSE=1 renders the state after a click instead: no ring, nothing dimmed.
+        m.keyboardNavigating = ProcessInfo.processInfo.environment["DISKTIDY_PREVIEW_MOUSE"] == nil
         m.focusedSuggestionID = "xcode-derived"
         m.expandedSuggestionIDs = ["xcode-derived"]
         m.explorerScan = ScanInfo(id: 1, root: home, started: Date(), finished: Date().addingTimeInterval(-2 * 86_400),

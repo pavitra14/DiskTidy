@@ -121,9 +121,10 @@ public struct CleanupScanner: Sendable {
 
         // Run any tool probes in parallel too.
         let env = self.env
+        let token = self.cancel
         let probeList: [Int64?] = parallelMap(rules) { (r: Rule) -> Int64? in
             guard let name = r.probe else { return nil }
-            return Probes.run(name, env: env)
+            return Probes.run(name, env: env, cancel: token)
         }
         var probeByID: [String: Int64] = [:]
         for (i, r) in rules.enumerated() { if let v = probeList[i] { probeByID[r.id] = v } }
@@ -413,7 +414,7 @@ public struct CleanupScanner: Sendable {
 
     /// Local snapshots can't be sized cheaply, so we only report how many exist.
     func timeMachineSnapshots() -> [Suggestion] {
-        guard let r = Shell.run(["/usr/bin/tmutil", "listlocalsnapshots", "/"], home: env.home) else { return [] }
+        guard let r = Shell.run(["/usr/bin/tmutil", "listlocalsnapshots", "/"], home: env.home, cancel: cancel) else { return [] }
         let names = r.stdout.split(separator: "\n").filter { $0.contains("com.apple.TimeMachine") }
         guard !names.isEmpty else { return [] }
         return [Suggestion(

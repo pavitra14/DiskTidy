@@ -93,6 +93,9 @@ final class AppModel {
     @ObservationIgnored var dupeToken: CancelToken?
     /// Keyboard focus in the suggestion list, and which rows are open.
     var focusedSuggestionID: String?
+    /// True only while the keyboard is driving the list. A click or the pointer hands control back, so a
+    /// mouse user never gets a stuck focus ring or a dimmed storage bar.
+    var keyboardNavigating = false
     var expandedSuggestionIDs: Set<String> = []
     var scanStatus = ""
     var disk = DiskInfo.current()
@@ -188,7 +191,7 @@ final class AppModel {
     }
     func toggleExpanded(_ id: String) { setExpanded(id, !expandedSuggestionIDs.contains(id)) }
     /// What the storage bar highlights: the row under the pointer, else the row the keyboard is on.
-    var barHighlight: String? { hoveredSuggestionID ?? focusedSuggestionID }
+    var barHighlight: String? { hoveredSuggestionID ?? (keyboardNavigating ? focusedSuggestionID : nil) }
     var clearableSegments: [StorageBar.Segment] { safeSuggestions.map { StorageBar.Segment(id: $0.id, bytes: $0.bytes) } }
     var safeSuggestions: [Suggestion] { suggestions.filter { $0.risk == .safe && $0.bytes > 0 } }
     var totalReclaimable: Int64 { safeSuggestions.reduce(0) { $0 + $1.bytes } }

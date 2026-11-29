@@ -6,18 +6,18 @@ public enum Probes {
     public static let names: Set<String> = ["docker-reclaimable", "brew-cleanup"]
 
     /// Returns reclaimable bytes, or nil if the tool is missing or not running.
-    public static func run(_ name: String, env: Env) -> Int64? {
+    public static func run(_ name: String, env: Env, cancel: CancelToken? = nil) -> Int64? {
         switch name {
-        case "docker-reclaimable": return dockerReclaimable(env: env)
-        case "brew-cleanup": return brewCleanup(env: env)
+        case "docker-reclaimable": return dockerReclaimable(env: env, cancel: cancel)
+        case "brew-cleanup": return brewCleanup(env: env, cancel: cancel)
         default: return nil
         }
     }
 
     // MARK: Docker
 
-    static func dockerReclaimable(env: Env) -> Int64? {
-        guard let r = Shell.run(["docker", "system", "df", "--format", "{{.Reclaimable}}"], home: env.home),
+    static func dockerReclaimable(env: Env, cancel: CancelToken? = nil) -> Int64? {
+        guard let r = Shell.run(["docker", "system", "df", "--format", "{{.Reclaimable}}"], home: env.home, cancel: cancel),
               r.status == 0 else { return nil }
         let total = r.stdout.split(separator: "\n").compactMap { parseSize(String($0)) }.reduce(0, +)
         return total
@@ -25,8 +25,8 @@ public enum Probes {
 
     // MARK: Homebrew
 
-    static func brewCleanup(env: Env) -> Int64? {
-        guard let r = Shell.run(["brew", "cleanup", "--dry-run", "--prune=all"], home: env.home),
+    static func brewCleanup(env: Env, cancel: CancelToken? = nil) -> Int64? {
+        guard let r = Shell.run(["brew", "cleanup", "--dry-run", "--prune=all"], home: env.home, cancel: cancel),
               r.status == 0 else { return nil }
         // "This operation would free approximately 1.2GB of disk space."
         for line in r.stdout.split(separator: "\n") where line.contains("would free approximately") {
