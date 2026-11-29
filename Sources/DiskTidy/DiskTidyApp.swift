@@ -48,6 +48,7 @@ struct DiskTidyApp: App {
             PreviewRenderer.run(outputFolder: args[i + 1])
             exit(0)
         }
+        if args.contains("--check-window-policy") { exit(PreviewRenderer.checkWindowPolicy() ? 0 : 1) }
         DispatchQueue.main.async { AppModel.shared.start() }
     }
 

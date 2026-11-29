@@ -159,7 +159,7 @@ struct StorageBar: View {
             let inUse = max(used - clearableBytes, 0)
             // Dim the others only when the hovered row is itself one of the slices. Hovering a Review or
             // Careful row (not on the bar) must leave the bar alone.
-            let focusing = highlighted.map { id in clearable.contains { $0.id == id } } ?? false
+            let focusing = BarFocus.isFocusing(highlighted, among: clearable.map(\.id))
             HStack(spacing: 1.5) {
                 Rectangle().fill(.primary.opacity(0.30)).frame(width: width * Double(inUse) / totalD)
                 ForEach(clearable) { seg in

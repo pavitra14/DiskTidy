@@ -43,6 +43,8 @@ public struct WalkResult: Sendable {
     public var fileCount: Int
     public var skipped: [SkippedPath]
     public var duration: TimeInterval
+    /// True when a cancel token stopped the walk. The numbers are then partial and must be discarded.
+    public var cancelled: Bool = false
 }
 
 /// Anything that can measure a folder tree. `FTSWalker` is the default; a faster engine can replace
@@ -56,7 +58,10 @@ public protocol TreeScanner: Sendable {
 /// symlinks are never followed and, unless asked, other volumes are not entered.
 /// APFS clones are counted at full size, exactly as `du` does, and can't be detected cheaply.
 public final class FTSWalker: TreeScanner, @unchecked Sendable {
-    public init() {}
+    /// When set and cancelled, walks stop within a few hundred entries and results are partial.
+    public var cancel: CancelToken?
+
+    public init(cancel: CancelToken? = nil) { self.cancel = cancel }
 
     // MARK: Shared state
 
@@ -104,6 +109,9 @@ public final class FTSWalker: TreeScanner, @unchecked Sendable {
         let links = HardLinks()
         let counter = Counter()
         let children = (try? FileManager.default.contentsOfDirectory(atPath: rootPath)) ?? []
+        if cancel?.isCancelled == true {
+            return WalkResult(root: rootPath, dirs: [], topFiles: [], totalBytes: 0, fileCount: 0, skipped: [], duration: 0, cancelled: true)
+        }
 
         var partials = [Partial](repeating: Partial(), count: children.count)
         let lock = NSLock()
@@ -133,7 +141,7 @@ public final class FTSWalker: TreeScanner, @unchecked Sendable {
         top.sort { $0.bytes > $1.bytes }
         if top.count > options.topFiles { top.removeLast(top.count - options.topFiles) }
         return WalkResult(root: rootPath, dirs: dirs, topFiles: top, totalBytes: total, fileCount: files,
-                          skipped: skipped, duration: Date().timeIntervalSince(start))
+                          skipped: skipped, duration: Date().timeIntervalSince(start), cancelled: cancel?.isCancelled == true)
     }
 
     // MARK: Walk one subtree
@@ -165,8 +173,11 @@ public final class FTSWalker: TreeScanner, @unchecked Sendable {
         var current = path
         var localFiles = 0
         var localBytes: Int64 = 0
+        var ticks = 0
 
         while let ent = fts_read(fts) {
+            ticks &+= 1
+            if ticks & 0xFF == 0, cancel?.isCancelled == true { break }
             let info = Int32(ent.pointee.fts_info)
             let level = Int(ent.pointee.fts_level)
             if level >= stackBytes.count {

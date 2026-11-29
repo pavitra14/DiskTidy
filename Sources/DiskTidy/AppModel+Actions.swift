@@ -48,9 +48,8 @@ extension AppModel {
 
     /// Finder can trash root-owned apps (after a password prompt). Returns true on success.
     private func finderTrash(_ path: String) -> Bool {
-        let escaped = path.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
         var error: NSDictionary?
-        NSAppleScript(source: "tell application \"Finder\" to delete POSIX file \"\(escaped)\"")?.executeAndReturnError(&error)
+        NSAppleScript(source: Shell.finderTrashScript([path]))?.executeAndReturnError(&error)
         return error == nil
     }
 
@@ -109,11 +108,11 @@ extension AppModel {
 
     // MARK: Terminal
 
+    func cancelDuplicates() { dupeToken?.cancel() }
+
     func runInTerminal(_ command: String) {
-        let escaped = command.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-        let script = "tell application \"Terminal\"\n activate\n do script \"\(escaped)\"\nend tell"
         var error: NSDictionary?
-        NSAppleScript(source: script)?.executeAndReturnError(&error)
+        NSAppleScript(source: Shell.terminalScript(running: command))?.executeAndReturnError(&error)
     }
 
     private var allSafeCommand: String { safeSuggestions.filter { $0.items.isEmpty }.map(\.command).joined(separator: "; ") }
@@ -154,7 +153,15 @@ extension AppModel {
         isFindingDupes = true
         dupeStatus = "Comparing files…"
         let roots = dupeRoots
-        let groups = await Task.detached { DuplicateFinder().find(roots: roots) }.value
+        let token = CancelToken()
+        dupeToken = token
+        let groups = await Task.detached { DuplicateFinder().find(roots: roots, cancel: token) }.value
+        dupeToken = nil
+        if token.isCancelled {
+            isFindingDupes = false; dupeStatus = ""
+            showToast("Search cancelled. Nothing was changed.")
+            return
+        }
         withAnimation(.spring(duration: 0.4)) {
             dupeGroups = groups
             dupeKeep = Dictionary(uniqueKeysWithValues: groups.compactMap { g in
@@ -216,9 +223,11 @@ extension AppModel {
     }
 
     func postNotification() {
-        guard canNotify, settings.notifications, !suggestions.isEmpty else { return }
-        let lowDisk = disk.total > 0 && Double(disk.free) / Double(disk.total) < 0.15
-        guard totalFound >= 2 << 30 || lowDisk else { return }
+        guard canNotify else { return }
+        let decision = NotificationPolicy.decide(enabled: settings.notifications, totalFound: totalFound, free: disk.free,
+                                                 total: disk.total, hasSuggestions: !suggestions.isEmpty)
+        guard decision.notify else { return }
+        let lowDisk = decision.lowDisk
         let content = UNMutableNotificationContent()
         content.title = lowDisk ? "Your disk is getting full" : "Weekly disk check"
         content.body = "\(formatBytes(totalFound)) can be reclaimed (\(formatBytes(totalReclaimable)) safely). Open DiskTidy to review."

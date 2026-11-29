@@ -121,6 +121,7 @@ public struct ScanReport: Sendable {
     public var suggestions: [Suggestion]
     public var skipped: [SkippedPath]
     public var duration: TimeInterval
+    public var cancelled: Bool = false
 }
 
 public func formatBytes(_ b: Int64) -> String {

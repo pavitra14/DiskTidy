@@ -93,11 +93,6 @@ public enum Shell {
 
     /// An `osascript` one-liner that asks Finder to move paths to the Trash.
     public static func finderTrashCommand(_ paths: [String]) -> String {
-        func esc(_ p: String) -> String {
-            "POSIX file \"" + p.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
-        }
-        let list = paths.map(esc).joined(separator: ", ")
-        let script = "tell application \"Finder\" to delete " + (paths.count == 1 ? list : "{\(list)}")
-        return "osascript -e " + quote(script)
+        "osascript -e " + quote(finderTrashScript(paths))
     }
 }

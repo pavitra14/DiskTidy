@@ -269,6 +269,9 @@ struct ScanProgressCard: View {
             } else {
                 Text("Starting…").font(.callout).foregroundStyle(.secondary)
             }
+            Button("Cancel") { model.cancelExplore() }
+                .buttonStyle(.bordered)
+                .keyboardShortcut(".", modifiers: .command)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

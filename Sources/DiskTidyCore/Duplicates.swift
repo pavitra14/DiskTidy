@@ -32,13 +32,14 @@ public struct DuplicateFinder: Sendable {
 
     /// Size → first/last 64 KB hash → full SHA-256. Files that are hard links to each other are one
     /// file (no space to save), so only one of them is listed.
-    public func find(roots: [URL], progress: (@Sendable (String) -> Void)? = nil) -> [DuplicateGroup] {
+    public func find(roots: [URL], progress: (@Sendable (String) -> Void)? = nil, cancel: CancelToken? = nil) -> [DuplicateGroup] {
         var bySize: [Int64: [Candidate]] = [:]
         var seenInodes = Set<String>()
         let fm = FileManager.default
         for root in roots {
             guard let en = fm.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsPackageDescendants]) else { continue }
             for case let url as URL in en {
+                if cancel?.isCancelled == true { return [] }
                 if skipFolderNames.contains(url.lastPathComponent) { en.skipDescendants(); continue }
                 var st = stat()
                 guard lstat(url.path, &st) == 0, (st.st_mode & S_IFMT) == S_IFREG else { continue }
@@ -55,6 +56,7 @@ public struct DuplicateFinder: Sendable {
             let (size, list) = entry
             var partial: [String: [Candidate]] = [:]
             for c in list {
+                if cancel?.isCancelled == true { return [] }
                 guard let h = try? Self.hash(path: c.path, partial: true, size: size) else { continue }
                 partial[h, default: []].append(c)
             }
@@ -62,6 +64,7 @@ public struct DuplicateFinder: Sendable {
             for (_, cands) in partial where cands.count > 1 {
                 var full: [String: [Candidate]] = [:]
                 for c in cands {
+                    if cancel?.isCancelled == true { return [] }
                     progress?(c.path)
                     guard let h = try? Self.hash(path: c.path, partial: false, size: size) else { continue }
                     full[h, default: []].append(c)
@@ -73,6 +76,7 @@ public struct DuplicateFinder: Sendable {
             }
             return groups
         }
+        if cancel?.isCancelled == true { return [] }
         return found.flatMap { $0 }.sorted { $0.reclaimable > $1.reclaimable }
     }
 

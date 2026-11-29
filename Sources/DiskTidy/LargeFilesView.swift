@@ -112,7 +112,11 @@ struct DuplicatesView: View {
                 SectionTitle(title: "Duplicates", subtitle: "Find identical files. Keep one, move the rest to the Trash.")
                 setupCard
                 if model.isFindingDupes {
-                    HStack(spacing: 10) { ProgressView().controlSize(.small); Text(model.dupeStatus).foregroundStyle(.secondary) }
+                    HStack(spacing: 10) {
+                        ProgressView().controlSize(.small)
+                        Text(model.dupeStatus).foregroundStyle(.secondary)
+                        Button("Cancel") { model.cancelDuplicates() }.buttonStyle(.bordered).keyboardShortcut(".", modifiers: .command)
+                    }
                 } else if model.dupeSearched && model.dupeGroups.isEmpty {
                     EmptyState(symbol: "checkmark.seal", title: "No duplicates found", message: "Files over 1 MB in those folders are all unique.")
                         .frame(minHeight: 200)

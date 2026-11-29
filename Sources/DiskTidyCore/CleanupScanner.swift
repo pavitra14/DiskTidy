@@ -54,6 +54,7 @@ public struct CleanupScanner: Sendable {
     /// Without Full Disk Access, protected folders (other apps' containers, Mail…) are not read at all:
     /// doing so from a background scan would pop a privacy prompt. They're reported as skipped.
     public var fullDiskAccess: Bool
+    public var cancel: CancelToken?
 
     public init(env: Env, rules: [Rule], thresholds: Thresholds = Thresholds(), walker: TreeScanner = FTSWalker(),
                 fullDiskAccess: Bool = FullDiskAccess.isGranted()) {
@@ -64,12 +65,22 @@ public struct CleanupScanner: Sendable {
     public func scan() -> ScanReport {
         let start = Date()
         var skipped: [SkippedPath] = []
+        func stopped() -> Bool { cancel?.isCancelled == true }
+        func cancelledReport() -> ScanReport {
+            ScanReport(suggestions: [], skipped: [], duration: Date().timeIntervalSince(start), cancelled: true)
+        }
         var out = ruleSuggestions(skipped: &skipped)
+        if stopped() { return cancelledReport() }
         out += unusedApps()
+        if stopped() { return cancelledReport() }
         if let o = orphanedLeftovers() { out.append(o) }
+        if stopped() { return cancelledReport() }
         out += downloads()
+        if stopped() { return cancelledReport() }
         out += staleProjects()
+        if stopped() { return cancelledReport() }
         out += timeMachineSnapshots()
+        if stopped() { return cancelledReport() }
         out.sort { $0.score > $1.score }
         return ScanReport(suggestions: out, skipped: skipped, duration: Date().timeIntervalSince(start))
     }

@@ -24,6 +24,9 @@ enum Fixtures {
         }
         m.history = points
         m.allSuggestions = suggestions()
+        // Show the keyboard focus ring, an open row, and the storage bar's linked highlight.
+        m.focusedSuggestionID = "xcode-derived"
+        m.expandedSuggestionIDs = ["xcode-derived"]
         m.explorerScan = ScanInfo(id: 1, root: home, started: Date(), finished: Date().addingTimeInterval(-2 * 86_400),
                                   totalBytes: 182 * GB, fileCount: 412_880, skippedCount: 0, variant: .full, fullDiskAccess: true)
         m.explorerPath = home
@@ -119,6 +122,30 @@ enum Fixtures {
             i("logs", "Logs", "User and system logs.", 0.9),
             i("mail", "Mail", "Messages and attachments stored by Mail.", nil, access: true),
         ], snapshotCount: 3)
+    }
+}
+
+extension PreviewRenderer {
+    /// `DiskTidy --check-window-policy`: opens the main window, then closes it, and checks the app switches to
+    /// a regular app while the window is open and back to a menu bar item when it closes. Exit code 0 if both hold.
+    static func checkWindowPolicy() -> Bool {
+        MainActor.assumeIsolated {
+            let app = NSApplication.shared
+            app.setActivationPolicy(.accessory)
+            let window = NSWindow(contentRect: NSRect(x: -30_000, y: -30_000, width: 1100, height: 740),
+                                  styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: MainView(model: Fixtures.model()))
+            window.orderFrontRegardless()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+            let whileOpen = app.activationPolicy()
+            window.close()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+            let afterClose = app.activationPolicy()
+            print("while open: \(whileOpen == .regular ? "regular (Dock icon, menus)" : "NOT regular")")
+            print("after close: \(afterClose == .accessory ? "accessory (menu bar only)" : "NOT accessory")")
+            return whileOpen == .regular && afterClose == .accessory
+        }
     }
 }
 

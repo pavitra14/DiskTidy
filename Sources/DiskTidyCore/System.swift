@@ -175,7 +175,7 @@ public struct ExplorerScanner: Sendable {
         var result = walker.scan(root: URL(fileURLWithPath: walkRoot), options: options, progress: progress)
         if scope == .wholeDisk { result = Self.remap(result, stripping: Self.dataVolume) }
         if result.skipped.count > 2000 { result.skipped = Array(result.skipped.prefix(2000)) }
-        let id = try? index?.save(result, started: started, finished: env.now(), variant: variant, fullDiskAccess: fullDiskAccess)
+        let id = result.cancelled ? nil : try? index?.save(result, started: started, finished: env.now(), variant: variant, fullDiskAccess: fullDiskAccess)
         return (result, id)
     }
 

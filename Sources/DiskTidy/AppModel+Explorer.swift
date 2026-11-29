@@ -27,16 +27,20 @@ extension AppModel {
         guard !isExploring, let idx = index else { return }
         isExploring = true
         exploreProgress = nil
+        let token = CancelToken()
+        exploreToken = token
         refreshAccessState()
         let env = self.env, fda = fullDiskAccess
         let report: @Sendable (WalkProgress) -> Void = { [weak self] p in
             Task { @MainActor in self?.exploreProgress = p }
         }
         let (result, id) = await Task.detached {
-            ExplorerScanner(env: env, fullDiskAccess: fda).scan(scope, variant: .full, index: idx, progress: report)
+            ExplorerScanner(env: env, walker: FTSWalker(cancel: token), fullDiskAccess: fda).scan(scope, variant: .full, index: idx, progress: report)
         }.value
         isExploring = false
         exploreProgress = nil
+        exploreToken = nil
+        if result.cancelled { showToast("Scan cancelled. Nothing was changed."); return }
         guard let id, let info = idx.scans(root: result.root).first(where: { $0.id == id }) else {
             showToast("The scan couldn't be saved.", isError: true); return
         }
@@ -44,6 +48,8 @@ extension AppModel {
         adopt(scan: info, skipped: result.skipped)
         showToast("Measured \(formatBytes(result.totalBytes)) in \(result.fileCount.formatted()) files.")
     }
+
+    func cancelExplore() { exploreToken?.cancel() }
 
     func restoreLatestExplore() {
         guard let idx = index else { return }

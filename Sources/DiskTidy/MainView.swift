@@ -29,7 +29,39 @@ struct MainView: View {
             NSApp.activate(ignoringOtherApps: true)
             model.refreshAccessState()
         }
-        .onDisappear { NSApp.setActivationPolicy(.accessory) }
+        // onDisappear is not a reliable signal that a window closed (the Dock icon would stay for good),
+        // so listen for the window's own close.
+        .background(WindowCloseObserver { NSApp.setActivationPolicy(.accessory) })
+    }
+}
+
+/// Calls `onClose` when the window hosting this view is closed.
+struct WindowCloseObserver: NSViewRepresentable {
+    let onClose: () -> Void
+
+    func makeNSView(context: Context) -> NSView { ObserverView(onClose: onClose) }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    final class ObserverView: NSView {
+        private let onClose: () -> Void
+        private var token: NSObjectProtocol?
+
+        init(onClose: @escaping () -> Void) {
+            self.onClose = onClose
+            super.init(frame: .zero)
+        }
+        required init?(coder: NSCoder) { fatalError("not used") }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let token { NotificationCenter.default.removeObserver(token); self.token = nil }
+            guard let window else { return }
+            token = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [onClose] _ in
+                onClose()
+            }
+        }
+
+        deinit { if let token { NotificationCenter.default.removeObserver(token) } }
     }
 }
 

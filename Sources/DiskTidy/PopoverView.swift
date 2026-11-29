@@ -20,10 +20,10 @@ struct PopoverView: View {
             HStack(spacing: 8) {
                 Button { openMain(.cleanup) } label: { Label("Open DiskTidy", systemImage: "macwindow") }
                     .buttonStyle(.borderedProminent).tint(Theme.accent)
-                Button { Task { await model.scan() } } label: {
-                    if model.isScanning { ProgressView().controlSize(.small) } else { Text("Scan now") }
+                Button { if model.isScanning { model.cancelScan() } else { Task { await model.scan() } } } label: {
+                    Text(model.isScanning ? (model.isCancelling ? "Cancelling…" : "Cancel") : "Scan now")
                 }
-                .buttonStyle(.bordered).disabled(model.isScanning)
+                .buttonStyle(.bordered).disabled(model.isCancelling)
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }.buttonStyle(.plain).foregroundStyle(.secondary).font(.callout)
             }
@@ -48,7 +48,7 @@ struct PopoverView: View {
             .font(.system(size: 22))
             .monospacedDigit()
             StorageBar(total: model.disk.total, used: model.disk.used, clearable: model.clearableSegments,
-                       highlighted: model.hoveredSuggestionID, height: 8)
+                       highlighted: model.barHighlight, height: 8)
         }
     }
 

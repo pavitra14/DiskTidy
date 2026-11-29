@@ -87,6 +87,13 @@ final class AppModel {
     var allSuggestions: [Suggestion] = []
     var scanSkipped: [SkippedPath] = []
     var isScanning = false
+    var isCancelling = false
+    @ObservationIgnored var scanToken: CancelToken?
+    @ObservationIgnored var exploreToken: CancelToken?
+    @ObservationIgnored var dupeToken: CancelToken?
+    /// Keyboard focus in the suggestion list, and which rows are open.
+    var focusedSuggestionID: String?
+    var expandedSuggestionIDs: Set<String> = []
     var scanStatus = ""
     var disk = DiskInfo.current()
     var history: [HistoryPoint] = []
@@ -171,6 +178,17 @@ final class AppModel {
     /// The list is grouped, not tagged: the top few safe items under "Start here", the rest below.
     var startHere: [Suggestion] { visibleSuggestions.filter { recommendedIDs.contains($0.id) } }
     var moreToReview: [Suggestion] { visibleSuggestions.filter { !recommendedIDs.contains($0.id) } }
+    /// Row order as drawn, for arrow-key movement.
+    var navigableSuggestionIDs: [String] {
+        (categoryFilter != nil ? visibleSuggestions : startHere + moreToReview).map(\.id)
+    }
+    func moveFocus(_ delta: Int) { focusedSuggestionID = ListNavigation.move(from: focusedSuggestionID, in: navigableSuggestionIDs, by: delta) }
+    func setExpanded(_ id: String, _ open: Bool) {
+        if open { expandedSuggestionIDs.insert(id) } else { expandedSuggestionIDs.remove(id) }
+    }
+    func toggleExpanded(_ id: String) { setExpanded(id, !expandedSuggestionIDs.contains(id)) }
+    /// What the storage bar highlights: the row under the pointer, else the row the keyboard is on.
+    var barHighlight: String? { hoveredSuggestionID ?? focusedSuggestionID }
     var clearableSegments: [StorageBar.Segment] { safeSuggestions.map { StorageBar.Segment(id: $0.id, bytes: $0.bytes) } }
     var safeSuggestions: [Suggestion] { suggestions.filter { $0.risk == .safe && $0.bytes > 0 } }
     var totalReclaimable: Int64 { safeSuggestions.reduce(0) { $0 + $1.bytes } }
@@ -232,14 +250,17 @@ final class AppModel {
     func scan(weekly: Bool = false) async {
         guard !isScanning else { return }
         isScanning = true
-        defer { isScanning = false; scanStatus = "" }
+        isCancelling = false
+        let token = CancelToken()
+        scanToken = token
+        defer { isScanning = false; isCancelling = false; scanStatus = ""; scanToken = nil }
         refreshAccessState()
 
         scanStatus = "Checking known locations…"
-        await refreshSuggestions()
+        guard await refreshSuggestions(cancel: token) else { showToast("Scan cancelled. Nothing was changed."); return }
 
         scanStatus = "Measuring your home folder…"
-        await takeBackgroundSnapshot()
+        guard await takeBackgroundSnapshot(cancel: token) else { showToast("Scan cancelled. Nothing was changed."); return }
 
         recordHistory()
         lastScan = Date()
@@ -251,10 +272,26 @@ final class AppModel {
     }
 
     /// Re-runs only the cleanup suggestions (no home snapshot, no history point). Used after Undo.
-    func refreshSuggestions() async {
+    /// Returns false if the scan was cancelled, in which case nothing was applied.
+    @discardableResult
+    func refreshSuggestions(cancel: CancelToken? = nil) async -> Bool {
         let env = self.env, rules = self.rules, th = thresholds, fda = fullDiskAccess
-        let report = await Task.detached { CleanupScanner(env: env, rules: rules, thresholds: th, fullDiskAccess: fda).scan() }.value
+        let report = await Task.detached { () -> ScanReport in
+            var scanner = CleanupScanner(env: env, rules: rules, thresholds: th, walker: FTSWalker(cancel: cancel), fullDiskAccess: fda)
+            scanner.cancel = cancel
+            return scanner.scan()
+        }.value
+        if report.cancelled || cancel?.isCancelled == true { return false }
         applyReport(report)
+        return true
+    }
+
+    /// Stops a running scan within a moment. Partial results are discarded, never shown or saved.
+    func cancelScan() {
+        guard isScanning, !isCancelling else { return }
+        isCancelling = true
+        scanStatus = "Cancelling…"
+        scanToken?.cancel()
     }
 
     /// Folders outside the home folder the user has chosen to work in (a picked drive or folder, duplicate-search
@@ -283,13 +320,16 @@ final class AppModel {
 
     /// The weekly (and "Scan now") home snapshot. Skips Desktop and Documents so an unattended scan
     /// never triggers a privacy prompt, and powers the Changes view.
-    private func takeBackgroundSnapshot() async {
-        guard let idx = index else { return }
+    private func takeBackgroundSnapshot(cancel: CancelToken?) async -> Bool {
+        guard let idx = index else { return true }
         let env = self.env, fda = fullDiskAccess
-        _ = await Task.detached {
-            ExplorerScanner(env: env, fullDiskAccess: fda).scan(.home, variant: .background, index: idx, progress: nil)
+        let result = await Task.detached {
+            ExplorerScanner(env: env, walker: FTSWalker(cancel: cancel), fullDiskAccess: fda)
+                .scan(.home, variant: .background, index: idx, progress: nil).result
         }.value
+        if result.cancelled { return false }
         refreshChanges()
+        return true
     }
 
     func refreshChanges() {

@@ -5,6 +5,7 @@ struct CleanupView: View {
     @Bindable var model: AppModel
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 CleanupHeader(model: model)
@@ -18,6 +19,10 @@ struct CleanupView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollContentBackground(.hidden)
+        .onChange(of: model.focusedSuggestionID) { _, id in
+            if let id { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .center) } }
+        }
+        }
     }
 }
 
@@ -33,7 +38,7 @@ struct CleanupHeader: View {
                 Text(subline).font(.callout).foregroundStyle(.secondary)
             }
             StorageBar(total: model.disk.total, used: model.disk.used, clearable: model.clearableSegments,
-                       highlighted: model.hoveredSuggestionID, height: 12)
+                       highlighted: model.barHighlight, height: 12)
             legend
             actions.padding(.top, 2)
         }
@@ -89,6 +94,12 @@ struct CleanupHeader: View {
             .buttonStyle(.borderedProminent).tint(Theme.accent)
             .disabled(model.isScanning)
             .keyboardShortcut("r")
+            if model.isScanning {
+                Button(model.isCancelling ? "Cancelling…" : "Cancel") { model.cancelScan() }
+                    .buttonStyle(.bordered)
+                    .disabled(model.isCancelling)
+                    .keyboardShortcut(".", modifiers: .command)
+            }
             if !model.safeSuggestions.filter({ $0.items.isEmpty }).isEmpty {
                 Button("Run all safe…") { model.runAllSafe() }.buttonStyle(.bordered)
                 Button("Copy commands") { model.copyAllSafe() }.buttonStyle(.bordered)
@@ -118,6 +129,7 @@ struct AccessNote: View {
 struct SuggestionLists: View {
     @Bindable var model: AppModel
     @State private var showRiskHelp = false
+    @FocusState private var listFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -133,6 +145,28 @@ struct SuggestionLists: View {
                 }
             }
         }
+        // Arrow keys move through the rows, return or space opens one, left and right close and open, escape lets go.
+        .focusable()
+        .focused($listFocused)
+        .focusEffectDisabled()
+        .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow, .return, .space, .escape]) { press in
+            handleKey(press.key)
+        }
+        .onChange(of: model.focusedSuggestionID) { listFocused = true }
+    }
+
+    private func handleKey(_ key: KeyEquivalent) -> KeyPress.Result {
+        guard !model.navigableSuggestionIDs.isEmpty else { return .ignored }
+        switch key {
+        case .downArrow: model.moveFocus(1)
+        case .upArrow: model.moveFocus(-1)
+        case .rightArrow: if let id = model.focusedSuggestionID { model.setExpanded(id, true) }
+        case .leftArrow: if let id = model.focusedSuggestionID { model.setExpanded(id, false) }
+        case .return, .space: if let id = model.focusedSuggestionID { model.toggleExpanded(id) }
+        case .escape: model.focusedSuggestionID = nil
+        default: return .ignored
+        }
+        return .handled
     }
 
     private var empty: some View {
@@ -215,10 +249,12 @@ struct CleanupFooter: View {
 struct SuggestionRow: View {
     let model: AppModel
     let s: Suggestion
-    @State private var expanded = false
     @State private var copied = false
     @State private var selection: Set<String> = []
     @State private var hovering = false
+
+    private var expanded: Bool { model.expandedSuggestionIDs.contains(s.id) }
+    private var focused: Bool { model.focusedSuggestionID == s.id }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -226,7 +262,10 @@ struct SuggestionRow: View {
             if expanded { details }
             Divider()
         }
-        .background(expanded ? Color.primary.opacity(0.035) : (hovering ? Color.primary.opacity(0.025) : .clear))
+        .background(expanded || focused ? Color.primary.opacity(0.045) : (hovering ? Color.primary.opacity(0.025) : .clear))
+        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .strokeBorder(Theme.control.opacity(0.75), lineWidth: 1.5).opacity(focused ? 1 : 0))
+        .id(s.id)
         .onHover { inside in
             hovering = inside
             if inside { model.hoveredSuggestionID = s.id } else if model.hoveredSuggestionID == s.id { model.hoveredSuggestionID = nil }
@@ -236,7 +275,7 @@ struct SuggestionRow: View {
     }
 
     private var header: some View {
-        Button { expanded.toggle() } label: {
+        Button { model.focusedSuggestionID = s.id; model.toggleExpanded(s.id) } label: {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Image(systemName: s.category.symbol).foregroundStyle(.secondary).frame(width: 22)
                 VStack(alignment: .leading, spacing: 3) {
