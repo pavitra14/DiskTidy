@@ -6,8 +6,8 @@ cd "$(dirname "$0")"
 
 VERSION="${VERSION:-0.2.0}"
 
-swift build -c release
-BIN="$(swift build -c release --show-bin-path)"
+swift build -c release ${SWIFT_BUILD_FLAGS:-}
+BIN="$(swift build -c release ${SWIFT_BUILD_FLAGS:-} --show-bin-path)"
 
 APP="DiskTidy.app"
 rm -rf "$APP"
