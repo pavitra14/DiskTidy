@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="https://pavitra14.github.io/DiskTidy/"><strong>Website</strong></a> &nbsp;&nbsp;
-  <a href="#build-it-in-three-commands"><strong>Build it</strong></a> &nbsp;&nbsp;
+  <a href="#install"><strong>Install</strong></a> &nbsp;&nbsp;
   <a href="https://pavitra.dev/blog/building-disktidy"><strong>Why I built it</strong></a> &nbsp;&nbsp;
   <a href="docs/DESIGN.md"><strong>How it works</strong></a>
 </p>
@@ -55,31 +55,36 @@ It never deletes anything on its own. You read the command, then copy it, run it
 
 Screenshots show sample data.
 
-## Build it in three commands
-
-There's no download yet, on purpose. A downloadable Mac app has to be signed and notarized, which needs Apple's paid developer account ($99 a year), and I don't have one yet. An app you build yourself isn't blocked by Gatekeeper, and building takes a minute or two.
-
-You need **macOS 15 or later** and Apple's **command line tools** (the full Xcode app isn't required).
+## Install
 
 ```bash
-xcode-select --install     # skip if you already have the command line tools
-git clone https://github.com/pavitra14/DiskTidy.git
-cd DiskTidy && ./install.sh
+brew install --cask pavitra14/tap/disktidy
 ```
 
-`install.sh` builds the app, copies it to `/Applications` and opens it. DiskTidy appears in your menu bar. Click it, then press **Scan now**.
+DiskTidy lands in Applications, so Spotlight and Launchpad find it, and `disktidy-cli` goes on your PATH. It needs **macOS 15 or later** and runs on Apple Silicon and Intel. You don't need Xcode. Open it and it appears in your menu bar. Click it, then press **Scan now**.
 
 | To | Run |
 |---|---|
 | Start at login | Turn on **Open DiskTidy at login** in Settings |
-| Build without installing | `./build.sh`, which leaves `DiskTidy.app` in the repo folder |
-| Update it | `cd DiskTidy && git pull && ./install.sh` (it quits the running copy and replaces it) |
-| Remove it | `rm -rf /Applications/DiskTidy.app ~/Library/Application\ Support/DiskTidy && defaults delete dev.pavitra.DiskTidy` |
+| Update it | `brew upgrade --cask disktidy` |
+| Remove it | `brew uninstall --cask --zap disktidy` |
+
+**About the trust.** DiskTidy isn't signed with an Apple Developer ID or notarized yet, because that needs Apple's paid developer account ($99 a year) and I don't have one. So the Homebrew cask clears macOS's download quarantine flag from `DiskTidy.app`, and Gatekeeper's first-launch check doesn't run for it. You're trusting this repository instead of Apple's scan. Homebrew checks the download's sha256 first, and the zip is built from the tagged source by GitHub Actions: `gh attestation verify DiskTidy-<version>.zip --repo pavitra14/DiskTidy` proves it. [Details](https://github.com/pavitra14/homebrew-tap#security).
+
+### Build it from source
+
+```bash
+git clone https://github.com/pavitra14/DiskTidy.git
+cd DiskTidy && ./install.sh
+```
+
+`install.sh` builds the app, copies it to `/Applications` and opens it. `./build.sh` builds it and leaves `DiskTidy.app` in the repo folder. An app you build yourself isn't quarantined, so there's nothing to bypass.
+
+You need **macOS 15 or later**. On macOS 26 and earlier, Apple's command line tools (`xcode-select --install`) are enough. On macOS 27, SwiftUI's macros aren't in the command line tools, so `swift build` fails on any SwiftUI app. Use the full Xcode app instead (I couldn't test that here), or use the Homebrew install above.
 
 **Good to know**
 
-- **Full Disk Access is optional.** Without it, Mail, Messages and other apps' data are skipped and reported, never counted as empty. Because you build the app yourself, macOS ties that permission to this exact build, so rebuilding may ask again.
-- **Copying a built app to another Mac?** macOS may block it. Open System Settings, then Privacy & Security, and choose Open Anyway, or run `xattr -dr com.apple.quarantine DiskTidy.app`.
+- **Full Disk Access is optional.** Without it, Mail, Messages and other apps' data are skipped and reported, never counted as empty. macOS ties that permission to the exact build, so each update may ask again.
 - **macOS asks for permission only when you use a feature:** to control Terminal (Run in Terminal), Finder (trashing a root-owned app), and to send notifications.
 
 ## Questions
@@ -96,7 +101,7 @@ cd DiskTidy && ./install.sh
 
 ## Command line
 
-The same engine, for terminals and scripts. It's bundled inside the app at `/Applications/DiskTidy.app/Contents/MacOS/disktidy-cli` (or `DiskTidy.app/Contents/MacOS/disktidy-cli` in the folder you built it in), or run it from source with `swift run disktidy-cli`. The examples below call it `disktidy-cli`.
+The same engine, for terminals and scripts. With Homebrew it's already on your PATH as `disktidy-cli`. It's also bundled inside the app at `/Applications/DiskTidy.app/Contents/MacOS/disktidy-cli` (or `DiskTidy.app/Contents/MacOS/disktidy-cli` in the folder you built it in), or run it from source with `swift run disktidy-cli`. The examples below call it `disktidy-cli`.
 
 ```bash
 disktidy-cli scan                    # ranked cleanup suggestions
@@ -131,7 +136,7 @@ Cleanups are data, not code: [`Resources/rules.json`](Resources/rules.json). Dro
 
 ## Under the hood
 
-Swift and SwiftUI, built with SwiftPM and nothing but the command line tools. A multi-threaded `fts(3)` walker feeds a SQLite index, which powers the Explorer, the treemap, large files and the diff. Core logic lives in a library with over a hundred tests that run against temp folders and a fake clock, including one against a real second volume. The design, the safety model and the reasoning behind them are in [docs/DESIGN.md](docs/DESIGN.md).
+Swift and SwiftUI, built with SwiftPM. A multi-threaded `fts(3)` walker feeds a SQLite index, which powers the Explorer, the treemap, large files and the diff. Core logic lives in a library with over a hundred tests that run against temp folders and a fake clock, including one against a real second volume. The design, the safety model and the reasoning behind them are in [docs/DESIGN.md](docs/DESIGN.md).
 
 ```bash
 ./scripts/test.sh                                                          # test suite

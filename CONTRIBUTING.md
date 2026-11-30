@@ -26,7 +26,9 @@ You can also keep private rules in `~/Library/Application Support/DiskTidy/rules
 
 ## Building and testing
 
-You need macOS 15+ and the Xcode Command Line Tools (`xcode-select --install`).
+You need macOS 15+ and the Xcode Command Line Tools (`xcode-select --install`). On macOS 27 the command line tools alone can't compile SwiftUI (the `@State` macro plugin isn't included), so install the full Xcode app.
+
+Releases are built by `.github/workflows/release.yml` when a `v*` tag is pushed. It attaches a universal `DiskTidy-<version>.zip` (with a build attestation) to the GitHub release. Then update `version` and `sha256` in the `Casks/disktidy.rb` file of [pavitra14/homebrew-tap](https://github.com/pavitra14/homebrew-tap).
 
 ```bash
 ./build.sh            # builds DiskTidy.app and the bundled disktidy-cli

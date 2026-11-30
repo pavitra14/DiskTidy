@@ -56,7 +56,7 @@
         <h1>See where your Mac's space went.</h1>
         <p class="lede">Then clear what's safe. Free, open source, and nothing leaves your Mac.</p>
         <p class="actions">
-          <a class="btn primary" href="#install">Build it in three commands</a>
+          <a class="btn primary" href="#install">Install with Homebrew</a>
           <a class="btn" href="https://github.com/pavitra14/DiskTidy">View on GitHub</a>
         </p>
         <picture>
@@ -190,38 +190,38 @@ disktidy-cli autoclean   # dry run</code></pre>
 
     <section class="band install" id="install" aria-labelledby="install-h">
       <div class="wrap">
-        <h2 id="install-h">Build it in three commands</h2>
-        <p class="measure">You need macOS 15 or later and Apple's command line tools. The full Xcode app isn't required.</p>
-        <pre data-copy><code>xcode-select --install   # skip if you already have the command line tools
-git clone https://github.com/pavitra14/DiskTidy.git
-cd DiskTidy &amp;&amp; ./install.sh</code></pre>
-        <p class="measure">The script builds the app, copies it to Applications and opens it. DiskTidy appears in your menu bar. Click it, then press Scan now.</p>
+        <h2 id="install-h">Install it with Homebrew</h2>
+        <p class="measure">You need macOS 15 or later, on Apple Silicon or Intel. You don't need Xcode.</p>
+        <pre data-copy><code>brew install --cask pavitra14/tap/disktidy</code></pre>
+        <p class="measure">DiskTidy goes into Applications, so Spotlight finds it. Open it and it appears in your menu bar. Click it, then press Scan now.</p>
 
-        <h3>Why build it instead of downloading it?</h3>
-        <p class="measure">A downloadable Mac app has to be signed and notarized, which needs Apple's paid developer account at $99 a year. I don't have one yet, so there is no download. An app you build yourself isn't blocked by Gatekeeper, and building takes a minute or two.</p>
+        <h3>About the trust</h3>
+        <p class="measure">DiskTidy isn't signed or notarized yet, because that needs Apple's paid developer account at $99 a year and I don't have one. So the Homebrew install clears macOS's download quarantine flag from DiskTidy.app, and Gatekeeper's first-launch check doesn't run for it. You're trusting this repository instead of Apple's scan. Homebrew checks the download's checksum first, and the zip is built from the tagged source by GitHub Actions. <a href="https://github.com/pavitra14/homebrew-tap#security">How to verify it</a>.</p>
 
         <div class="notes">
           <div>
             <h3>Start at login</h3>
-            <p class="small">Switch on Open DiskTidy at login in Settings. To build without installing, run ./build.sh and the app stays in the repo folder.</p>
+            <p class="small">Switch on Open DiskTidy at login in Settings.</p>
           </div>
           <div>
             <h3>Update it</h3>
-            <pre data-copy><code>cd DiskTidy &amp;&amp; git pull &amp;&amp; ./install.sh</code></pre>
-            <p class="small">It quits the running copy and replaces the one in Applications. macOS may ask for Full Disk Access again.</p>
+            <pre data-copy><code>brew upgrade --cask disktidy</code></pre>
+            <p class="small">macOS may ask for Full Disk Access again after an update.</p>
           </div>
           <div>
             <h3>Remove it</h3>
-            <pre data-copy><code>rm -rf /Applications/DiskTidy.app
-rm -rf ~/Library/Application\ Support/DiskTidy
-defaults delete dev.pavitra.DiskTidy</code></pre>
+            <pre data-copy><code>brew uninstall --cask --zap disktidy</code></pre>
           </div>
         </div>
 
+        <h3>Or build it from source</h3>
+        <pre data-copy><code>git clone https://github.com/pavitra14/DiskTidy.git
+cd DiskTidy &amp;&amp; ./install.sh</code></pre>
+        <p class="measure">The script builds the app, copies it to Applications and opens it. On macOS 26 and earlier, Apple's command line tools are enough (<code>xcode-select --install</code>). On macOS 27, SwiftUI's macros aren't in the command line tools, so you need the full Xcode app. An app you build yourself isn't quarantined, so nothing is bypassed.</p>
+
         <h3>Good to know</h3>
         <ul class="facts plain">
-          <li><strong>Full Disk Access is optional.</strong> Without it, Mail, Messages and other apps' data are skipped and reported. Because you build the app yourself, macOS ties that permission to this exact build, so rebuilding may ask you to grant it again.</li>
-          <li><strong>Copying a built app to another Mac?</strong> macOS may block it. Open System Settings, then Privacy &amp; Security, and choose Open Anyway, or run <code>xattr -dr com.apple.quarantine DiskTidy.app</code>.</li>
+          <li><strong>Full Disk Access is optional.</strong> Without it, Mail, Messages and other apps' data are skipped and reported. macOS ties that permission to the exact build, so each update may ask you to grant it again.</li>
           <li><strong>The first run asks for permission</strong> to control Terminal and Finder, and to send notifications, only when you use those features.</li>
         </ul>
       </div>
