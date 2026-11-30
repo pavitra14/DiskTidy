@@ -11,6 +11,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   release:
@@ -44,6 +46,14 @@ jobs:
           [ "$GITHUB_REF_TYPE" = tag ] || VERSION="0.0.0-dev"
           ditto -c -k --keepParent DiskTidy.app "DiskTidy-$VERSION.zip"
           shasum -a 256 "DiskTidy-$VERSION.zip" | tee "DiskTidy-$VERSION.zip.sha256"
+
+      # Lets anyone check the zip came from this repo's CI:
+      #   gh attestation verify DiskTidy-<version>.zip --repo pavitra14/DiskTidy
+      - name: Attest build provenance
+        if: github.ref_type == 'tag'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: DiskTidy-*.zip
 
       - name: Publish the release
         if: github.ref_type == 'tag'
