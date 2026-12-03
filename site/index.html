@@ -44,6 +44,7 @@
     <div class="wrap bar">
       <a class="brand" href="#top"><img src="assets/icon-512.png" alt="" width="28" height="28"><span>DiskTidy</span></a>
       <nav aria-label="Primary">
+        <a href="#new">What's new</a>
         <a href="#install">Install</a>
         <a href="https://github.com/pavitra14/DiskTidy">GitHub</a>
       </nav>
@@ -111,6 +112,21 @@
       </div>
     </section>
 
+    <section class="band" id="projects" aria-labelledby="projects-h">
+      <div class="wrap split">
+        <div class="copy">
+          <h2 id="projects-h">See what each project costs</h2>
+          <p>Every repository under your code folders, split into source, build output and git history. Idle projects' <code>node_modules</code>, Rust <code>target</code>, Gradle, Pods and <code>.next</code> folders are offered together, each marked with how long it takes to get back.</p>
+          <p>It also finds old Node, Python, Ruby and Rust versions, spare Xcode apps and simulator runtimes, and breaks Docker into images, build cache, containers and volumes. Your default versions and anything a project pins stay.</p>
+        </div>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="assets/projects-dark.jpg">
+          <img class="shot" src="assets/projects-light.jpg" width="1600" height="1076" loading="lazy"
+               alt="The Projects screen: repositories with a bar splitting source, build output and git history.">
+        </picture>
+      </div>
+    </section>
+
     <section class="band" id="changes" aria-labelledby="changes-h">
       <div class="wrap split">
         <div class="copy">
@@ -173,8 +189,9 @@
         <div class="code-pair">
           <pre data-copy><code>disktidy-cli scan
 disktidy-cli explore home --top 15
-disktidy-cli diff
-disktidy-cli dupes ~/Downloads
+disktidy-cli projects
+disktidy-cli check --min-free 20GB
+disktidy-cli clean --projects --idle-days 90   # dry run
 disktidy-cli autoclean   # dry run</code></pre>
           <pre data-copy><code>{
   "id": "npm",
@@ -185,6 +202,21 @@ disktidy-cli autoclean   # dry run</code></pre>
   "command": "npm cache clean --force"
 }</code></pre>
         </div>
+      </div>
+    </section>
+
+    <section class="band" id="new" aria-labelledby="new-h">
+      <div class="wrap">
+        <h2 id="new-h">What's new in 0.3.0</h2>
+        <ul class="facts">
+          <li><strong>Projects view.</strong> Source, build output and git history for every repository, with Undo.</li>
+          <li><strong>Old toolchains.</strong> Unused versions from nvm, fnm, Volta, pyenv, rbenv, asdf, mise, SDKMan and rustup, spare Xcode apps and older simulator runtimes.</li>
+          <li><strong>Docker, broken down.</strong> Images, build cache, containers, volumes and the disk file's slack, each with its own risk label.</li>
+          <li><strong>Git.</strong> Repositories worth a <code>git gc</code>, and idle ones that are fully pushed. DiskTidy never uses the network to check.</li>
+          <li><strong>35 more cleanups</strong>, 72 in all: Terraform, Bazel, Playwright, Cursor, Unity, Colima, Claude session history and more.</li>
+          <li><strong>Command line.</strong> <code>projects</code>, <code>check --min-free</code>, <code>clean --older-than</code> and <code>log</code>.</li>
+        </ul>
+        <p class="small"><a href="https://github.com/pavitra14/DiskTidy/blob/main/CHANGELOG.md">Full changelog</a> &middot; <a href="https://github.com/pavitra14/DiskTidy/releases/tag/v0.3.0">Release notes</a></p>
       </div>
     </section>
 
@@ -232,6 +264,7 @@ cd DiskTidy &amp;&amp; ./install.sh</code></pre>
     <div class="wrap">
       <p>
         <a href="https://github.com/pavitra14/DiskTidy">Source on GitHub</a>
+        <a href="https://github.com/pavitra14/DiskTidy/blob/main/CHANGELOG.md">Changelog</a>
         <a href="https://github.com/pavitra14/DiskTidy/issues/new">Report a problem</a>
         <a href="https://pavitra.dev/blog/building-disktidy">Why I built it</a>
         <a href="https://github.com/pavitra14/DiskTidy/blob/main/docs/DESIGN.md">How it works</a>
