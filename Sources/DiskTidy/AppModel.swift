@@ -6,12 +6,13 @@ import SwiftUI
 import DiskTidyCore
 
 enum AppSection: String, CaseIterable, Identifiable {
-    case cleanup, explorer, treemap, largeFiles, duplicates, changes, systemData, settings
+    case cleanup, projects, explorer, treemap, largeFiles, duplicates, changes, systemData, settings
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .cleanup: "Cleanup"
+        case .projects: "Projects"
         case .explorer: "Explorer"
         case .treemap: "Treemap"
         case .largeFiles: "Large files"
@@ -25,6 +26,7 @@ enum AppSection: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .cleanup: "sparkles"
+        case .projects: "shippingbox"
         case .explorer: "folder"
         case .treemap: "square.grid.3x3.fill"
         case .largeFiles: "doc.badge.ellipsis"
@@ -86,6 +88,8 @@ final class AppModel {
     // Cleanup
     var allSuggestions: [Suggestion] = []
     var scanSkipped: [SkippedPath] = []
+    /// Repositories and build-output folders found under the project roots, for the Projects view.
+    var projects: [DevProject] = []
     var isScanning = false
     var isCancelling = false
     @ObservationIgnored var scanToken: CancelToken?
@@ -206,6 +210,16 @@ final class AppModel {
         suggestions.filter { ($0.growth ?? 0) > 50 << 20 }.max { ($0.growth ?? 0) < ($1.growth ?? 0) }
     }
 
+    /// Build output across every project found, for the sidebar badge.
+    var projectBuildBytes: Int64 { projects.reduce(0) { $0 + $1.artifactBytes } }
+
+    /// A developer-tool folder that grew a lot since the last scan (DerivedData, a Docker disk, a model folder).
+    var devGrower: Suggestion? {
+        let dev: Set<DiskTidyCore.Category> = [.devtools, .projects, .ai]
+        return suggestions.filter { dev.contains($0.category) && ($0.growth ?? 0) >= NotificationPolicy.growthAlertBytes }
+            .max { ($0.growth ?? 0) < ($1.growth ?? 0) }
+    }
+
     var trendText: String? {
         guard history.count >= 2, let last = history.last else { return nil }
         let prev = history[history.count - 2]
@@ -317,6 +331,7 @@ final class AppModel {
         withAnimation(.spring(duration: 0.5)) {
             allSuggestions = found
             scanSkipped = report.skipped
+            projects = report.projects
         }
         disk = DiskInfo.current()
     }

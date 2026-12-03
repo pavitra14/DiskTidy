@@ -59,11 +59,18 @@ disktidy-cli: disk usage and cleanup suggestions (local only)
   diff [home|disk|<path>]              which folders grew or shrank between the last two saved scans
   dupes <folder>... [--min MB]         find duplicate files
   autoclean [--rules a,b] [--yes]      dry run by default; --yes actually runs the chosen built-in rules
+  clean --rule a,b [--older-than 30d] [--yes]
+                                       like autoclean, but can limit folder cleanups to entries older than N days
+  clean --projects [--idle-days N] [--yes]
+                                       move build output of idle projects (Safe ones only) to the Trash
+  projects [--limit N]                 repositories and build output under your code folders, with sizes
+  check --min-free 20GB [--path P]     exit 1 if free space is below the minimum (for scripts and CI)
+  log [--limit N]                      what DiskTidy removed recently, and how to get it back
   system                               what usually fills "System Data"
   volumes                              mounted volumes
   rules list | rules lint [file]       list rules, or validate rules.json
 
-All commands accept --json. Nothing is deleted except by `autoclean --yes`.
+All commands accept --json. Nothing is deleted except by `autoclean --yes` and `clean --yes`.
 """
 
 guard let command = args.first else { print(usage); exit(0) }
@@ -175,6 +182,94 @@ case "autoclean":
     } else {
         print(yes ? "Cleaning:" : "Dry run (add --yes to run):")
         for r in results { print("  \(pad(r.id, 18)) \(pad("\(r.status)", 28)) \(formatBytes(r.freed))") }
+    }
+
+case "clean":
+    let yes = flag("--yes")
+    let projectsMode = flag("--projects")
+    let ids = (option("--rule") ?? option("--rules") ?? "").split(separator: ",").map(String.init)
+    let olderText = option("--older-than")
+    let idleText = option("--idle-days")
+    rejectStrayFlags()
+    var olderDays: Int?
+    if let olderText { guard let d = UnitSpec.days(olderText) else { fail("--older-than needs a number of days like 30 or 30d") }; olderDays = d }
+    guard projectsMode || !ids.isEmpty else { fail("Usage: disktidy-cli clean --rule <id,...> [--older-than 30d] [--yes]\n       disktidy-cli clean --projects [--idle-days N] [--yes]") }
+    var rows: [(id: String, status: String, bytes: Int64)] = []
+
+    if !ids.isEmpty {
+        var cleaner = AutoCleaner(env: env, rules: loadRules())
+        cleaner.olderThanDays = olderDays
+        let unknown = Set(ids).subtracting(cleaner.eligible().map(\.id))
+        if !unknown.isEmpty { fail("Not eligible: \(unknown.sorted().joined(separator: ", ")). Eligible: \(cleaner.eligible().map(\.id).joined(separator: ", "))") }
+        for r in cleaner.run(config: AutoCleanConfig(enabled: yes, ruleIDs: Set(ids)), dryRun: !yes) { rows.append((r.id, "\(r.status)", r.freed)) }
+    }
+    if projectsMode {
+        var th = Thresholds.fromEnvironment()
+        if let idleText { guard let d = UnitSpec.days(idleText) else { fail("--idle-days needs a number of days") }; th.projectStaleDays = d }
+        let scanner = CleanupScanner(env: env, rules: [], thresholds: th)
+        // Safe ones only: anything the project declared itself, or that needs a look, is left for the app.
+        let safe = scanner.projectSuggestions(from: scanner.discoverProjects(), limit: 500).filter { $0.risk == .safe }
+        if yes {
+            let trasher = Trasher(env: env, policy: SafetyPolicy(env: env))
+            var hints: [String: String] = [:]
+            for s in safe { for i in s.items { if let h = i.hint { hints[i.path] = h } } }
+            for s in safe {
+                let (done, failed) = trasher.trash(s.items.map { URL(fileURLWithPath: $0.path) }, hints: hints)
+                rows.append((s.title, failed.isEmpty ? "moved to Trash" : "\(failed.count) failed", done.reduce(Int64(0)) { $0 + $1.bytes }))
+            }
+        } else {
+            for s in safe { rows.append((s.title, "would move to Trash", s.bytes)) }
+        }
+    }
+    if wantsJSON {
+        emitJSON(rows.map { ["id": $0.id, "status": $0.status, "bytes": $0.bytes] })
+    } else {
+        print(yes ? "Cleaning:" : "Dry run (add --yes to run):")
+        for r in rows { print("  \(pad(r.id, 40)) \(pad(r.status, 22)) \(formatBytes(r.bytes))") }
+        if rows.isEmpty { print("  nothing to do") }
+    }
+
+case "projects":
+    let limit = Int(option("--limit") ?? "") ?? 25
+    rejectStrayFlags()
+    let scanner = CleanupScanner(env: env, rules: [], thresholds: .fromEnvironment())
+    let projects = scanner.discoverProjects().prefix(limit)
+    if wantsJSON {
+        let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted, .sortedKeys]; enc.dateEncodingStrategy = .iso8601
+        print(String(decoding: try! enc.encode(Array(projects)), as: UTF8.self))
+    } else {
+        for p in projects {
+            let idle = p.lastActivity.map { "\(max(0, Int(env.now().timeIntervalSince($0) / 86_400)))d idle" } ?? "?"
+            print("\(pad(formatBytes(p.totalBytes), 10)) \(pad(p.name, 28)) \(pad(idle, 10)) build \(formatBytes(p.artifactBytes)), .git \(formatBytes(p.gitBytes)), source \(formatBytes(p.sourceBytes))")
+            for n in p.configNotes { print("           ! \(n)") }
+        }
+    }
+
+case "check":
+    let minText = option("--min-free")
+    let path = option("--path") ?? "/"
+    rejectStrayFlags()
+    guard let minText else { fail("Usage: disktidy-cli check --min-free 20GB [--path /]") }
+    guard let minBytes = UnitSpec.bytes(minText) else { FileHandle.standardError.write(Data("Can't read '\(minText)' as a size. Try 20GB or 500MB.\n".utf8)); exit(2) }
+    let free = DiskInfo.current(path: path).free
+    let ok = free >= minBytes
+    if wantsJSON { emitJSON(["path": path, "free": free, "min": minBytes, "ok": ok]) }
+    else { print("\(ok ? "OK" : "LOW"): \(formatBytes(free)) free on \(path), minimum \(formatBytes(minBytes))") }
+    exit(ok ? 0 : 1)
+
+case "log":
+    let limit = Int(option("--limit") ?? "") ?? 20
+    rejectStrayFlags()
+    let file = env.logDir.appendingPathComponent("actions.log")
+    let lines = ((try? String(contentsOf: file, encoding: .utf8)) ?? "").split(separator: "\n").suffix(limit)
+    let entries = lines.compactMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any] }
+    if wantsJSON { emitJSON(entries) } else {
+        for e in entries {
+            let size = (e["bytes"] as? NSNumber).map { formatBytes($0.int64Value) } ?? ""
+            let restore = (e["restore"] as? String).map { "\n      get it back: \($0)" } ?? ""
+            print("\(pad(e["time"] as? String ?? "", 21)) \(pad(e["action"] as? String ?? "", 14)) \(pad(size, 10)) \(e["path"] as? String ?? "")\(restore)")
+        }
+        if entries.isEmpty { print("Nothing logged yet.") }
     }
 
 case "system":

@@ -72,6 +72,7 @@ struct DetailView: View {
         Group {
             switch model.section {
             case .cleanup: CleanupView(model: model)
+            case .projects: ProjectsView(model: model)
             case .explorer: ExplorerView(model: model)
             case .treemap: TreemapView(model: model)
             case .largeFiles: LargeFilesView(model: model)
@@ -89,7 +90,7 @@ struct DetailView: View {
 struct Sidebar: View {
     @Bindable var model: AppModel
 
-    private let main: [AppSection] = [.cleanup, .explorer, .treemap, .largeFiles, .duplicates, .changes, .systemData]
+    private let main: [AppSection] = [.cleanup, .projects, .explorer, .treemap, .largeFiles, .duplicates, .changes, .systemData]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -127,6 +128,7 @@ struct Sidebar: View {
     private func badge(for s: AppSection) -> String? {
         switch s {
         case .cleanup: model.totalFound > 0 ? formatBytes(model.totalFound) : nil
+        case .projects: model.projectBuildBytes > 0 ? formatBytes(model.projectBuildBytes) : nil
         case .duplicates: model.dupeGroups.isEmpty ? nil : "\(model.dupeGroups.count)"
         case .changes: model.changes.isEmpty ? nil : "\(model.changes.count)"
         default: nil

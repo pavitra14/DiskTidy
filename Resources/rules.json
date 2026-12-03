@@ -2,14 +2,14 @@
   "version": 1,
   "rules": [
     {
-      "id": "caches", "category": "system", "risk": "safe",
+      "id": "caches", "rebuild": "fast", "category": "system", "risk": "safe",
       "title": "User caches",
       "detail": "App caches in ~/Library/Caches, not counting Homebrew, pip and other tools listed separately. Apps rebuild them as needed.",
       "paths": ["~/Library/Caches"],
       "command": "rm -rf ~/Library/Caches/*"
     },
     {
-      "id": "logs", "category": "system", "risk": "safe",
+      "id": "logs", "rebuild": "fast", "category": "system", "risk": "safe",
       "title": "User logs",
       "detail": "Old log files and crash reports in ~/Library/Logs.",
       "paths": ["~/Library/Logs"],
@@ -37,7 +37,7 @@
       "command": "sudo rm -rf /Applications/Install\\ macOS*.app"
     },
     {
-      "id": "xcode-derived", "category": "devtools", "risk": "safe",
+      "id": "xcode-derived", "inUseBy": ["Xcode"], "rebuild": "minutes", "category": "devtools", "risk": "safe",
       "title": "Xcode DerivedData",
       "detail": "Build products and indexes. Xcode regenerates them.",
       "paths": ["~/Library/Developer/Xcode/DerivedData"],
@@ -45,7 +45,7 @@
       "autoClean": { "kind": "deleteContents", "paths": ["~/Library/Developer/Xcode/DerivedData"] }
     },
     {
-      "id": "xcode-devsupport", "category": "devtools", "risk": "safe",
+      "id": "xcode-devsupport", "inUseBy": ["Xcode"], "rebuild": "minutes", "category": "devtools", "risk": "safe",
       "title": "Xcode device support files",
       "detail": "Debug symbols for devices you've plugged in. Re-created the next time you connect them.",
       "paths": ["~/Library/Developer/Xcode/iOS DeviceSupport", "~/Library/Developer/Xcode/watchOS DeviceSupport", "~/Library/Developer/Xcode/tvOS DeviceSupport"],
@@ -60,14 +60,14 @@
       "command": "open ~/Library/Developer/Xcode/Archives"
     },
     {
-      "id": "simulators", "category": "devtools", "risk": "safe", "estimated": true,
+      "id": "simulators", "rebuild": "slow", "category": "devtools", "risk": "safe", "estimated": true,
       "title": "Unavailable iOS simulators",
       "detail": "Simulators left over from old Xcode versions. The size shown is the whole simulator folder, an upper bound of what this frees.",
       "paths": ["~/Library/Developer/CoreSimulator"],
       "command": "xcrun simctl delete unavailable"
     },
     {
-      "id": "homebrew", "category": "devtools", "risk": "safe", "probe": "brew-cleanup",
+      "id": "homebrew", "inUseBy": ["brew"], "rebuild": "minutes", "category": "devtools", "risk": "safe", "probe": "brew-cleanup",
       "title": "Homebrew downloads and old versions",
       "detail": "Cached bottles and outdated formula versions. The size comes from 'brew cleanup --dry-run' when Homebrew is available.",
       "paths": ["~/Library/Caches/Homebrew"],
@@ -75,7 +75,7 @@
       "autoClean": { "kind": "run", "argv": ["brew", "cleanup", "--prune=all"] }
     },
     {
-      "id": "npm", "category": "devtools", "risk": "safe",
+      "id": "npm", "inUseBy": ["npm"], "rebuild": "minutes", "category": "devtools", "risk": "safe",
       "title": "npm cache",
       "detail": "Downloaded packages in ~/.npm.",
       "paths": ["~/.npm/_cacache"],
@@ -83,14 +83,14 @@
       "autoClean": { "kind": "run", "argv": ["npm", "cache", "clean", "--force"] }
     },
     {
-      "id": "yarn", "category": "devtools", "risk": "safe",
+      "id": "yarn", "inUseBy": ["yarn"], "rebuild": "minutes", "category": "devtools", "risk": "safe",
       "title": "Yarn cache",
       "detail": "Downloaded packages.",
       "paths": ["~/Library/Caches/Yarn", "~/.yarn/berry/cache"],
       "command": "yarn cache clean"
     },
     {
-      "id": "pnpm", "category": "devtools", "risk": "safe",
+      "id": "pnpm", "inUseBy": ["pnpm"], "rebuild": "minutes", "category": "devtools", "risk": "safe",
       "title": "pnpm store (unreferenced packages)",
       "detail": "Prunes packages no project uses anymore.",
       "paths": ["~/Library/pnpm/store"],
@@ -98,14 +98,14 @@
       "autoClean": { "kind": "run", "argv": ["pnpm", "store", "prune"] }
     },
     {
-      "id": "bun", "category": "devtools", "risk": "safe",
+      "id": "bun", "rebuild": "minutes", "category": "devtools", "risk": "safe",
       "title": "Bun package cache",
       "detail": "Downloaded packages.",
       "paths": ["~/.bun/install/cache"],
       "command": "bun pm cache rm"
     },
     {
-      "id": "pip", "category": "devtools", "risk": "safe",
+      "id": "pip", "rebuild": "minutes", "category": "devtools", "risk": "safe",
       "title": "pip cache",
       "detail": "Downloaded wheels and source archives.",
       "paths": ["~/Library/Caches/pip"],
@@ -113,7 +113,7 @@
       "autoClean": { "kind": "run", "argv": ["pip", "cache", "purge"] }
     },
     {
-      "id": "uv", "category": "devtools", "risk": "safe",
+      "id": "uv", "rebuild": "minutes", "category": "devtools", "risk": "safe",
       "title": "uv cache",
       "detail": "Downloaded Python packages and built wheels.",
       "paths": ["~/.cache/uv", "~/Library/Caches/uv"],
@@ -121,28 +121,28 @@
       "autoClean": { "kind": "run", "argv": ["uv", "cache", "clean"] }
     },
     {
-      "id": "conda", "category": "devtools", "risk": "safe",
+      "id": "conda", "rebuild": "minutes", "category": "devtools", "risk": "safe",
       "title": "Conda package cache",
       "detail": "Downloaded conda packages and tarballs. Environments are not touched.",
       "paths": ["~/miniconda3/pkgs", "~/anaconda3/pkgs", "~/miniforge3/pkgs", "~/.conda/pkgs"],
       "command": "conda clean --all --yes"
     },
     {
-      "id": "gradle", "category": "devtools", "risk": "safe",
+      "id": "gradle", "inUseBy": ["gradle"], "rebuild": "minutes", "category": "devtools", "risk": "safe",
       "title": "Gradle caches",
       "detail": "Downloaded dependencies. Re-downloaded on the next build.",
       "paths": ["~/.gradle/caches"],
       "command": "rm -rf ~/.gradle/caches"
     },
     {
-      "id": "maven", "category": "devtools", "risk": "review",
+      "id": "maven", "rebuild": "minutes", "category": "devtools", "risk": "review",
       "title": "Maven local repository",
       "detail": "Downloaded artifacts. Re-downloaded when needed, but locally installed snapshots are lost.",
       "paths": ["~/.m2/repository"],
       "command": "rm -rf ~/.m2/repository"
     },
     {
-      "id": "go-build", "category": "devtools", "risk": "safe",
+      "id": "go-build", "rebuild": "minutes", "category": "devtools", "risk": "safe",
       "title": "Go build cache",
       "detail": "Compiled packages. Rebuilt on demand.",
       "paths": ["~/Library/Caches/go-build"],
@@ -150,14 +150,14 @@
       "autoClean": { "kind": "run", "argv": ["go", "clean", "-cache"] }
     },
     {
-      "id": "go-mod", "category": "devtools", "risk": "review",
+      "id": "go-mod", "rebuild": "minutes", "category": "devtools", "risk": "review",
       "title": "Go module cache",
       "detail": "Downloaded modules. Re-downloaded on the next build, which needs network access.",
       "paths": ["~/go/pkg/mod"],
       "command": "go clean -modcache"
     },
     {
-      "id": "cocoapods", "category": "devtools", "risk": "safe",
+      "id": "cocoapods", "rebuild": "minutes", "category": "devtools", "risk": "safe",
       "title": "CocoaPods cache",
       "detail": "Downloaded pod sources.",
       "paths": ["~/Library/Caches/CocoaPods"],
@@ -171,28 +171,14 @@
       "command": "rm -rf ~/.cocoapods/repos"
     },
     {
-      "id": "cargo", "category": "devtools", "risk": "safe",
+      "id": "cargo", "inUseBy": ["cargo", "rustc"], "rebuild": "minutes", "category": "devtools", "risk": "safe",
       "title": "Cargo registry cache",
       "detail": "Downloaded crate archives and sources.",
       "paths": ["~/.cargo/registry/cache", "~/.cargo/registry/src"],
       "command": "rm -rf ~/.cargo/registry/cache ~/.cargo/registry/src"
     },
     {
-      "id": "rustup", "category": "devtools", "risk": "review",
-      "title": "Rust toolchains",
-      "detail": "Installed Rust toolchains. Lists them so you can remove ones you don't use.",
-      "paths": ["~/.rustup/toolchains"],
-      "command": "rustup toolchain list"
-    },
-    {
-      "id": "nvm", "category": "devtools", "risk": "review",
-      "title": "Node versions (nvm)",
-      "detail": "Installed Node.js versions. Lists them so you can uninstall ones you don't use.",
-      "paths": ["~/.nvm/versions"],
-      "command": "nvm ls"
-    },
-    {
-      "id": "flutter-pub", "category": "devtools", "risk": "safe",
+      "id": "flutter-pub", "rebuild": "minutes", "category": "devtools", "risk": "safe",
       "title": "Dart/Flutter pub cache",
       "detail": "Downloaded packages.",
       "paths": ["~/.pub-cache"],
@@ -206,74 +192,319 @@
       "command": "gem cleanup"
     },
     {
-      "id": "jetbrains", "category": "devtools", "risk": "safe",
+      "id": "jetbrains", "rebuild": "fast", "category": "devtools", "risk": "safe",
       "title": "JetBrains IDE caches",
       "detail": "Indexes and caches for IntelliJ, PyCharm, WebStorm and friends. Rebuilt on next open.",
       "paths": ["~/Library/Caches/JetBrains"],
       "command": "rm -rf ~/Library/Caches/JetBrains/*"
     },
     {
-      "id": "vscode", "category": "devtools", "risk": "safe",
+      "id": "vscode", "rebuild": "fast", "category": "devtools", "risk": "safe",
       "title": "VS Code caches",
       "detail": "Cached data, downloaded extension packages and logs. Settings and extensions are not touched.",
       "paths": ["~/Library/Application Support/Code/CachedData", "~/Library/Application Support/Code/CachedExtensionVSIXs", "~/Library/Application Support/Code/logs"],
       "command": "rm -rf ~/Library/Application\\ Support/Code/CachedData ~/Library/Application\\ Support/Code/CachedExtensionVSIXs ~/Library/Application\\ Support/Code/logs"
     },
     {
-      "id": "android-avd", "category": "devtools", "risk": "careful",
+      "id": "android-avd", "inUseBy": ["qemu-system-aarch64", "qemu-system-x86_64"], "rebuild": "slow", "category": "devtools", "risk": "careful",
       "title": "Android emulators (AVDs)",
       "detail": "Emulator disks. Deleting one loses the apps and data inside it. Opens the folder.",
       "paths": ["~/.android/avd"],
       "command": "open ~/.android/avd"
     },
     {
-      "id": "android-sdk", "category": "devtools", "risk": "review",
+      "id": "android-sdk", "rebuild": "slow", "category": "devtools", "risk": "review",
       "title": "Android SDK",
       "detail": "System images, platforms and build tools. Remove old ones from Android Studio's SDK Manager. Opens the folder.",
       "paths": ["~/Library/Android/sdk"],
       "command": "open ~/Library/Android/sdk"
     },
     {
-      "id": "docker", "category": "devtools", "risk": "careful", "estimated": true, "probe": "docker-reclaimable",
-      "title": "Docker images, containers and volumes",
-      "detail": "Removes ALL unused images and volumes. Volumes may hold database data. When Docker is running the size is what Docker reports as reclaimable.",
+      "id": "docker", "rebuild": "slow", "category": "devtools", "risk": "review", "estimated": true, "probe": "docker-images",
+      "title": "Docker unused images",
+      "detail": "Images no container uses; docker pull or a rebuild brings them back. When Docker isn't running, the size shown is all of Docker Desktop's data, an upper bound.",
       "paths": ["~/Library/Containers/com.docker.docker/Data"],
-      "command": "docker system prune -a --volumes"
+      "command": "docker image prune -a"
     },
     {
-      "id": "ollama", "category": "ai", "risk": "careful",
+      "id": "docker-build-cache", "rebuild": "minutes", "category": "devtools", "risk": "safe", "probe": "docker-build-cache", "probeOnly": true,
+      "title": "Docker build cache",
+      "detail": "Layers cached by docker build. Builds are slower until it warms up again.",
+      "paths": [],
+      "command": "docker builder prune -a"
+    },
+    {
+      "id": "docker-containers", "rebuild": "minutes", "category": "devtools", "risk": "review", "probe": "docker-containers", "probeOnly": true,
+      "title": "Docker stopped containers",
+      "detail": "Stopped containers and their writable layers. Anything you saved only inside one is lost.",
+      "paths": [],
+      "command": "docker container prune"
+    },
+    {
+      "id": "docker-volumes", "rebuild": "slow", "category": "devtools", "risk": "careful", "probe": "docker-volumes", "probeOnly": true,
+      "title": "Docker unused volumes",
+      "detail": "Volumes no container uses. They often hold database data, and deleting one can't be undone.",
+      "paths": [],
+      "command": "docker volume ls -f dangling=true   # then: docker volume prune"
+    },
+    {
+      "id": "docker-disk-slack", "rebuild": "fast", "category": "devtools", "risk": "review", "estimated": true, "probe": "docker-disk-slack", "probeOnly": true,
+      "title": "Docker disk file slack",
+      "detail": "Docker Desktop's disk file takes more room than Docker says it's using, because it grows but doesn't shrink when you prune. Restarting Docker Desktop or shrinking the disk image size in its settings can return it. Needs Full Disk Access to measure.",
+      "paths": [],
+      "command": "open -a Docker"
+    },
+    {
+      "id": "ollama", "inUseBy": ["ollama"], "rebuild": "slow", "category": "ai", "risk": "careful",
       "title": "Ollama models",
       "detail": "Language models you've pulled. Models can be large and slow to download again. List them, then remove the ones you don't use.",
       "paths": ["~/.ollama/models"],
       "command": "ollama list"
     },
     {
-      "id": "huggingface", "category": "ai", "risk": "review",
+      "id": "huggingface", "rebuild": "slow", "category": "ai", "risk": "review",
       "title": "Hugging Face model cache",
       "detail": "Downloaded models and datasets. They are fetched again when a script needs them.",
       "paths": ["~/.cache/huggingface"],
       "command": "huggingface-cli delete-cache"
     },
     {
-      "id": "lmstudio", "category": "ai", "risk": "careful",
+      "id": "lmstudio", "rebuild": "slow", "category": "ai", "risk": "careful",
       "title": "LM Studio models",
       "detail": "Models downloaded through LM Studio. Opens the folder.",
       "paths": ["~/.lmstudio/models", "~/.cache/lm-studio/models"],
       "command": "open ~/.lmstudio/models"
     },
     {
-      "id": "slack", "category": "apps", "risk": "safe",
+      "id": "slack", "rebuild": "fast", "category": "apps", "risk": "safe",
       "title": "Slack cache",
       "detail": "Cached images and files. Slack downloads them again as needed.",
       "paths": ["~/Library/Application Support/Slack/Cache", "~/Library/Application Support/Slack/Service Worker/CacheStorage", "~/Library/Application Support/Slack/Code Cache"],
       "command": "rm -rf ~/Library/Application\\ Support/Slack/Cache ~/Library/Application\\ Support/Slack/Service\\ Worker/CacheStorage ~/Library/Application\\ Support/Slack/Code\\ Cache"
     },
     {
-      "id": "discord", "category": "apps", "risk": "safe",
+      "id": "discord", "rebuild": "fast", "category": "apps", "risk": "safe",
       "title": "Discord cache",
       "detail": "Cached media. Discord downloads it again as needed.",
       "paths": ["~/Library/Application Support/discord/Cache", "~/Library/Application Support/discord/Code Cache"],
       "command": "rm -rf ~/Library/Application\\ Support/discord/Cache ~/Library/Application\\ Support/discord/Code\\ Cache"
+    },
+    {
+      "id": "terraform-plugins", "category": "devtools", "risk": "safe", "rebuild": "minutes",
+      "title": "Terraform plugin cache",
+      "detail": "Provider plugins shared between projects. terraform init downloads them again.",
+      "paths": ["~/.terraform.d/plugin-cache"],
+      "command": "rm -rf ~/.terraform.d/plugin-cache/*"
+    },
+    {
+      "id": "bazel", "category": "devtools", "risk": "safe", "rebuild": "slow",
+      "title": "Bazel cache",
+      "detail": "Build outputs and downloaded toolchains. Bazel rebuilds them, which can take a while on big workspaces.",
+      "paths": ["~/.cache/bazel", "~/Library/Caches/bazelisk"],
+      "command": "rm -rf ~/.cache/bazel ~/Library/Caches/bazelisk"
+    },
+    {
+      "id": "ccache", "category": "devtools", "risk": "safe", "rebuild": "minutes",
+      "title": "ccache compiler cache",
+      "detail": "Cached C/C++ compile results. Builds are slower until it warms up again.",
+      "paths": ["~/.ccache", "~/.cache/ccache", "~/Library/Caches/ccache"],
+      "command": "ccache -C"
+    },
+    {
+      "id": "sccache", "category": "devtools", "risk": "safe", "rebuild": "minutes",
+      "title": "sccache compiler cache",
+      "detail": "Cached Rust/C compile results. Builds are slower until it warms up again.",
+      "paths": ["~/Library/Caches/Mozilla.sccache", "~/.cache/sccache"],
+      "command": "sccache --stop-server; rm -rf ~/Library/Caches/Mozilla.sccache ~/.cache/sccache"
+    },
+    {
+      "id": "playwright-browsers", "category": "devtools", "risk": "safe", "rebuild": "minutes",
+      "title": "Playwright browsers",
+      "detail": "Chromium, Firefox and WebKit builds downloaded by Playwright. npx playwright install fetches them again.",
+      "paths": ["~/Library/Caches/ms-playwright"],
+      "command": "rm -rf ~/Library/Caches/ms-playwright"
+    },
+    {
+      "id": "puppeteer-browsers", "category": "devtools", "risk": "safe", "rebuild": "minutes",
+      "title": "Puppeteer browsers",
+      "detail": "Chrome builds downloaded by Puppeteer. They download again on the next install.",
+      "paths": ["~/.cache/puppeteer"],
+      "command": "rm -rf ~/.cache/puppeteer"
+    },
+    {
+      "id": "cypress", "category": "devtools", "risk": "safe", "rebuild": "minutes",
+      "title": "Cypress binaries",
+      "detail": "Cypress app versions. Run npx cypress install to get the current one back.",
+      "paths": ["~/Library/Caches/Cypress"],
+      "command": "npx cypress cache clear"
+    },
+    {
+      "id": "electron", "category": "devtools", "risk": "safe", "rebuild": "minutes",
+      "title": "Electron downloads",
+      "detail": "Electron and electron-builder binaries cached between builds.",
+      "paths": ["~/Library/Caches/electron", "~/Library/Caches/electron-builder"],
+      "command": "rm -rf ~/Library/Caches/electron ~/Library/Caches/electron-builder"
+    },
+    {
+      "id": "carthage", "category": "devtools", "risk": "safe", "rebuild": "minutes",
+      "title": "Carthage cache",
+      "detail": "Downloaded and built frameworks. Carthage fetches them again.",
+      "paths": ["~/Library/Caches/org.carthage.CarthageKit"],
+      "command": "rm -rf ~/Library/Caches/org.carthage.CarthageKit"
+    },
+    {
+      "id": "swiftpm", "category": "devtools", "risk": "safe", "rebuild": "minutes",
+      "title": "Swift Package Manager cache",
+      "detail": "Package checkouts and manifests cached across projects. SwiftPM resolves them again.",
+      "paths": ["~/Library/Caches/org.swift.swiftpm", "~/Library/org.swift.swiftpm"],
+      "command": "rm -rf ~/Library/Caches/org.swift.swiftpm ~/Library/org.swift.swiftpm"
+    },
+    {
+      "id": "xcode-previews", "inUseBy": ["Xcode"], "category": "devtools", "risk": "safe", "rebuild": "fast",
+      "title": "Xcode Previews devices",
+      "detail": "Simulator devices and data created for SwiftUI previews. Xcode creates them again.",
+      "paths": ["~/Library/Developer/XCPGDevices", "~/Library/Developer/Xcode/UserData/Previews"],
+      "command": "rm -rf ~/Library/Developer/XCPGDevices ~/Library/Developer/Xcode/UserData/Previews"
+    },
+    {
+      "id": "composer", "category": "devtools", "risk": "safe", "rebuild": "minutes",
+      "title": "Composer cache",
+      "detail": "Downloaded PHP packages.",
+      "paths": ["~/.composer/cache", "~/.cache/composer", "~/Library/Caches/composer"],
+      "command": "composer clear-cache"
+    },
+    {
+      "id": "hex-rebar", "category": "devtools", "risk": "safe", "rebuild": "minutes",
+      "title": "Hex and rebar3 cache",
+      "detail": "Downloaded Elixir and Erlang packages.",
+      "paths": ["~/.hex/packages", "~/.cache/rebar3"],
+      "command": "rm -rf ~/.hex/packages ~/.cache/rebar3"
+    },
+    {
+      "id": "poetry", "category": "devtools", "risk": "safe", "rebuild": "minutes",
+      "title": "Poetry cache",
+      "detail": "Downloaded Python packages and built wheels.",
+      "paths": ["~/Library/Caches/pypoetry"],
+      "command": "poetry cache clear --all ."
+    },
+    {
+      "id": "deno", "category": "devtools", "risk": "safe", "rebuild": "minutes",
+      "title": "Deno cache",
+      "detail": "Downloaded modules and compiled output.",
+      "paths": ["~/Library/Caches/deno"],
+      "command": "rm -rf ~/Library/Caches/deno"
+    },
+    {
+      "id": "cargo-git", "category": "devtools", "risk": "safe", "rebuild": "minutes",
+      "title": "Cargo git checkouts",
+      "detail": "Git dependencies cargo cloned. It clones them again when a build needs them.",
+      "paths": ["~/.cargo/git/checkouts", "~/.cargo/git/db"],
+      "command": "rm -rf ~/.cargo/git/checkouts ~/.cargo/git/db"
+    },
+    {
+      "id": "cursor", "category": "devtools", "risk": "safe", "rebuild": "fast",
+      "title": "Cursor cache",
+      "detail": "Cached data, extension downloads and logs.",
+      "paths": ["~/Library/Application Support/Cursor/CachedData", "~/Library/Application Support/Cursor/CachedExtensionVSIXs", "~/Library/Application Support/Cursor/logs"],
+      "command": "rm -rf ~/Library/Application\\ Support/Cursor/CachedData ~/Library/Application\\ Support/Cursor/CachedExtensionVSIXs ~/Library/Application\\ Support/Cursor/logs"
+    },
+    {
+      "id": "windsurf", "category": "devtools", "risk": "safe", "rebuild": "fast",
+      "title": "Windsurf cache",
+      "detail": "Cached data, extension downloads and logs.",
+      "paths": ["~/Library/Application Support/Windsurf/CachedData", "~/Library/Application Support/Windsurf/CachedExtensionVSIXs", "~/Library/Application Support/Windsurf/logs"],
+      "command": "rm -rf ~/Library/Application\\ Support/Windsurf/CachedData ~/Library/Application\\ Support/Windsurf/CachedExtensionVSIXs ~/Library/Application\\ Support/Windsurf/logs"
+    },
+    {
+      "id": "zed", "category": "devtools", "risk": "safe", "rebuild": "fast",
+      "title": "Zed cache",
+      "detail": "Cached data Zed rebuilds.",
+      "paths": ["~/Library/Caches/Zed"],
+      "command": "rm -rf ~/Library/Caches/Zed"
+    },
+    {
+      "id": "unity-cache", "category": "devtools", "risk": "safe", "rebuild": "slow",
+      "title": "Unity caches",
+      "detail": "Asset import and package caches. Unity rebuilds them, which is slow for big projects.",
+      "paths": ["~/Library/Unity/cache", "~/Library/Unity/Asset Store-5.x"],
+      "command": "rm -rf ~/Library/Unity/cache"
+    },
+    {
+      "id": "unity-editors", "category": "devtools", "risk": "review", "rebuild": "slow",
+      "title": "Unity editor versions",
+      "detail": "Every editor version Unity Hub installed, several GB each. Remove the ones no project uses from Unity Hub.",
+      "paths": ["/Applications/Unity/Hub/Editor"],
+      "command": "open /Applications/Unity/Hub/Editor"
+    },
+    {
+      "id": "minikube", "category": "devtools", "risk": "careful", "rebuild": "slow",
+      "title": "Minikube clusters",
+      "detail": "Local Kubernetes VMs and their images. Deleting one loses everything inside it.",
+      "paths": ["~/.minikube"],
+      "command": "minikube delete --all"
+    },
+    {
+      "id": "vagrant-boxes", "category": "devtools", "risk": "review", "rebuild": "slow",
+      "title": "Vagrant boxes",
+      "detail": "Base images for Vagrant machines. Removing one means downloading it again.",
+      "paths": ["~/.vagrant.d/boxes"],
+      "command": "vagrant box prune"
+    },
+    {
+      "id": "colima", "inUseBy": ["colima", "limactl"], "category": "devtools", "risk": "careful", "rebuild": "slow",
+      "title": "Colima VM disk",
+      "detail": "The virtual disk holding every Colima image and volume. Its file doesn't shrink when you prune inside it; stopping and recreating the VM does, but loses what's in it.",
+      "paths": ["~/.colima", "~/.lima/colima"],
+      "command": "docker system prune -a   # then, to shrink the disk: colima delete"
+    },
+    {
+      "id": "lima", "category": "devtools", "risk": "careful", "rebuild": "slow",
+      "title": "Lima VMs",
+      "detail": "Virtual machines created with limactl. Deleting one loses everything inside it.",
+      "paths": ["~/.lima"],
+      "command": "limactl list"
+    },
+    {
+      "id": "podman", "category": "devtools", "risk": "careful", "rebuild": "slow",
+      "title": "Podman machine disks",
+      "detail": "Virtual disks and images for podman machine. Prune inside it first; the disk file only shrinks if you recreate the machine.",
+      "paths": ["~/.local/share/containers"],
+      "command": "podman system prune -a"
+    },
+    {
+      "id": "orbstack", "category": "devtools", "risk": "careful", "estimated": true, "rebuild": "slow",
+      "title": "OrbStack data",
+      "detail": "Images, containers, volumes and Linux machines. Prune inside OrbStack first; its disk is sparse, so the size shown can be larger than it really occupies.",
+      "paths": ["~/.orbstack"],
+      "command": "docker system prune -a"
+    },
+    {
+      "id": "pytorch-hub", "category": "ai", "risk": "review", "rebuild": "slow",
+      "title": "PyTorch model cache",
+      "detail": "Pretrained weights downloaded by torch.hub and torchvision. They download again when a script asks.",
+      "paths": ["~/.cache/torch"],
+      "command": "rm -rf ~/.cache/torch"
+    },
+    {
+      "id": "whisper", "category": "ai", "risk": "review", "rebuild": "slow",
+      "title": "Whisper models",
+      "detail": "Speech recognition models downloaded by whisper tools.",
+      "paths": ["~/.cache/whisper"],
+      "command": "rm -rf ~/.cache/whisper"
+    },
+    {
+      "id": "claude-sessions", "category": "devtools", "risk": "review", "rebuild": "slow",
+      "title": "Claude Code session history",
+      "detail": "Transcripts of past Claude Code sessions. Old ones are only needed if you plan to resume them.",
+      "paths": ["~/.claude/projects"],
+      "command": "find ~/.claude/projects -name '*.jsonl' -mtime +30 -delete"
+    },
+    {
+      "id": "codex-sessions", "category": "devtools", "risk": "review", "rebuild": "slow",
+      "title": "Codex session history",
+      "detail": "Transcripts of past Codex sessions. Old ones are only needed if you plan to resume them.",
+      "paths": ["~/.codex/sessions"],
+      "command": "find ~/.codex/sessions -name '*.jsonl' -mtime +30 -delete"
     },
     {
       "id": "ios-backups", "category": "backups", "risk": "careful",

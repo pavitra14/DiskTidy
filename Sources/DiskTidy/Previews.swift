@@ -24,6 +24,7 @@ enum Fixtures {
         }
         m.history = points
         m.allSuggestions = suggestions()
+        m.projects = projects()
         // Show the keyboard focus ring, an open row, and the storage bar's linked highlight.
         // DISKTIDY_PREVIEW_MOUSE=1 renders the state after a click instead: no ring, nothing dimmed.
         m.keyboardNavigating = ProcessInfo.processInfo.environment["DISKTIDY_PREVIEW_MOUSE"] == nil
@@ -46,6 +47,28 @@ enum Fixtures {
         m.dupeSearched = true
         m.systemData = systemData(m.disk)
         return m
+    }
+
+    static func projects() -> [DevProject] {
+        func a(_ project: String, _ dir: String, _ kind: String, _ mb: Int64, _ rebuild: Rebuild, _ hint: String, risk: Risk = .safe) -> ProjectArtifact {
+            ProjectArtifact(path: "\(home)/code/\(project)/\(dir)", kind: kind, bytes: mb * MBs, rebuild: rebuild, risk: risk, hint: hint)
+        }
+        let day: Double = 86_400
+        return [
+            DevProject(path: home + "/code/storefront", name: "storefront", lastActivity: Date().addingTimeInterval(-118 * day), isRepo: true,
+                       artifacts: [a("storefront", "node_modules", "node_modules", 1_100, .minutes, "Reinstall with npm, yarn or pnpm install."),
+                                   a("storefront", ".next", ".next build cache", 240, .fast, "Rebuilt by your dev or build command.")],
+                       totalBytes: 1_480 * MBs, gitBytes: 96 * MBs),
+            DevProject(path: home + "/code/ledger-rs", name: "ledger-rs", lastActivity: Date().addingTimeInterval(-203 * day), isRepo: true,
+                       artifacts: [a("ledger-rs", "target", "Rust target", 3_900, .slow, "Rebuilt by cargo build.")],
+                       totalBytes: 4_050 * MBs, gitBytes: 38 * MBs),
+            DevProject(path: home + "/code/ios-notes", name: "ios-notes", lastActivity: Date().addingTimeInterval(-9 * day), isRepo: true,
+                       artifacts: [a("ios-notes", "Pods", "CocoaPods Pods", 410, .minutes, "Reinstall with pod install."),
+                                   a("ios-notes", ".build", "Swift .build", 520, .minutes, "Rebuilt by swift build.")],
+                       totalBytes: 1_020 * MBs, gitBytes: 61 * MBs),
+            DevProject(path: home + "/code/dotfiles", name: "dotfiles", lastActivity: Date().addingTimeInterval(-2 * day), isRepo: true,
+                       artifacts: [], totalBytes: 3 * MBs, gitBytes: 2 * MBs),
+        ]
     }
 
     static func suggestions() -> [Suggestion] {

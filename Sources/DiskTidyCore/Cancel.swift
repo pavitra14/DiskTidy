@@ -41,11 +41,15 @@ public enum BarFocus {
 
 public enum NotificationPolicy {
     /// Interrupt only when it's worth it: a lot to reclaim, or the disk is getting full.
+    /// A developer folder that grows by this much between scans is worth a heads-up on its own.
+    public static let growthAlertBytes: Int64 = 2 << 30
+
     public static func decide(enabled: Bool, totalFound: Int64, free: Int64, total: Int64, hasSuggestions: Bool,
-                              threshold: Int64 = 2 << 30, lowDiskFraction: Double = 0.15) -> (notify: Bool, lowDisk: Bool) {
+                              threshold: Int64 = 2 << 30, lowDiskFraction: Double = 0.15,
+                              growthAlert: Bool = false) -> (notify: Bool, lowDisk: Bool) {
         let low = total > 0 && Double(free) / Double(total) < lowDiskFraction
         guard enabled, hasSuggestions else { return (false, low) }
-        return (totalFound >= threshold || low, low)
+        return (totalFound >= threshold || low || growthAlert, low)
     }
 }
 

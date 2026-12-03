@@ -12,6 +12,10 @@ public struct Thresholds: Sendable {
     public var projectStaleDays = 60
     public var projectMinBytes: Int64 = 50 << 20
     public var orphanMinBytes: Int64 = 20 << 20
+    /// Repositories smaller than this aren't looked at for compaction.
+    public var gitMinBytes: Int64 = 100 << 20
+    /// Minimum space `git gc` could plausibly recover before we mention it.
+    public var gitGcMinBytes: Int64 = 50 << 20
     /// Folders (relative to home) searched for stale dependency/build folders.
     /// Documents and Desktop are left out: walking them triggers macOS privacy prompts.
     public var projectRoots = ["code", "Developer", "Projects", "dev", "src", "work", "repos", "Sites"]
@@ -77,12 +81,17 @@ public struct CleanupScanner: Sendable {
         if stopped() { return cancelledReport() }
         out += downloads()
         if stopped() { return cancelledReport() }
-        out += staleProjects()
+        let projects = discoverProjects()
+        out += projectSuggestions(from: projects)
+        if stopped() { return cancelledReport() }
+        out += toolchainSuggestions(projects: projects)
+        if stopped() { return cancelledReport() }
+        out += gitSuggestions(projects: projects)
         if stopped() { return cancelledReport() }
         out += timeMachineSnapshots()
         if stopped() { return cancelledReport() }
         out.sort { $0.score > $1.score }
-        return ScanReport(suggestions: out, skipped: skipped, duration: Date().timeIntervalSince(start))
+        return ScanReport(suggestions: out, skipped: skipped, duration: Date().timeIntervalSince(start), projects: projects)
     }
 
     // MARK: Rules
@@ -97,7 +106,7 @@ public struct CleanupScanner: Sendable {
         func isProtected(_ p: String) -> Bool { protectedRoots.contains { p == $0 || p.hasPrefix($0 + "/") } }
         // Expand each rule's paths once.
         var expanded: [String: [String]] = [:]
-        for rule in rules {
+        for rule in rules where rule.probeOnly != true {
             var all: [String] = []
             for p in rule.paths { all.append(contentsOf: env.expand(p)) }
             expanded[rule.id] = all
@@ -123,6 +132,7 @@ public struct CleanupScanner: Sendable {
         let env = self.env
         let token = self.cancel
         let probeList: [Int64?] = parallelMap(rules) { (r: Rule) -> Int64? in
+            // Rules that fall back to measuring folders only probe when the tool might be there at all.
             guard let name = r.probe else { return nil }
             return Probes.run(name, env: env, cancel: token)
         }
@@ -131,6 +141,14 @@ public struct CleanupScanner: Sendable {
 
         var out: [Suggestion] = []
         for rule in rules {
+            if rule.probeOnly == true {
+                guard let probed = probeByID[rule.id], probed >= (rule.minBytes ?? thresholds.minSuggestionBytes) else { continue }
+                out.append(Suggestion(id: rule.id, title: rule.title, detail: rule.detail, command: rule.command,
+                                      bytes: probed, risk: rule.risk, category: rule.category,
+                                      estimated: rule.estimated ?? false, rebuild: rule.rebuild,
+                                      busyWith: rule.inUseBy?.first(where: env.isRunning)))
+                continue
+            }
             let mine: [String] = expanded[rule.id] ?? []
             var bytes: Int64 = 0
             for p in mine { bytes += sizes[p] ?? 0 }
@@ -153,7 +171,8 @@ public struct CleanupScanner: Sendable {
             if bytes < floor { continue }
             out.append(Suggestion(id: rule.id, title: rule.title, detail: rule.detail, command: rule.command,
                                   bytes: bytes, risk: rule.risk, category: rule.category,
-                                  estimated: estimated, autoCleanable: rule.builtIn && rule.autoClean != nil))
+                                  estimated: estimated, autoCleanable: rule.builtIn && rule.autoClean != nil,
+                                  rebuild: rule.rebuild, busyWith: rule.inUseBy?.first(where: env.isRunning)))
         }
         return out
     }
@@ -336,78 +355,6 @@ public struct CleanupScanner: Sendable {
                                   command: "open -R " + Shell.quote(url.path), bytes: bytes, risk: .review, category: .downloads))
         }
         return out
-    }
-
-    // MARK: Stale projects
-
-    private let rebuildHint: [String: String] = [
-        "node_modules": "Reinstall with npm, yarn or pnpm install.",
-        "Python venv": "Recreate with python -m venv and pip install.",
-        "Rust target": "Rebuilt by cargo build.",
-        "Swift .build": "Rebuilt by swift build.",
-        ".next build": "Rebuilt by next build or next dev.",
-    ]
-
-    func staleProjects(limit: Int = 12) -> [Suggestion] {
-        let fm = FileManager.default
-        let cutoff = env.now().addingTimeInterval(-Double(thresholds.projectStaleDays) * 86_400)
-        let skipNames: Set<String> = [".git", "Library", ".Trash", "Pods", ".cache", ".npm", ".cargo", ".gradle"]
-        var hits: [(url: URL, kind: String)] = []
-
-        for r in thresholds.projectRoots {
-            let root = env.home.appendingPathComponent(r)
-            guard fm.fileExists(atPath: root.path),
-                  let en = fm.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsPackageDescendants])
-            else { continue }
-            for case let url as URL in en {
-                if en.level > 6 { en.skipDescendants(); continue }
-                guard (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { continue }
-                let name = url.lastPathComponent
-                let parent = url.deletingLastPathComponent()
-                func sibling(_ f: String) -> Bool { fm.fileExists(atPath: parent.appendingPathComponent(f).path) }
-
-                var kind: String?
-                switch name {
-                case "node_modules": kind = "node_modules"
-                case ".venv", "venv": if fm.fileExists(atPath: url.appendingPathComponent("pyvenv.cfg").path) { kind = "Python venv" }
-                case "target": if sibling("Cargo.toml") { kind = "Rust target" }
-                case ".build": if sibling("Package.swift") { kind = "Swift .build" }
-                case ".next": if sibling("package.json") { kind = ".next build" }
-                default: break
-                }
-                if let kind { hits.append((url, kind)); en.skipDescendants(); continue }
-                if skipNames.contains(name) { en.skipDescendants() }
-            }
-        }
-
-        var out: [Suggestion] = []
-        for (url, kind) in hits {
-            let project = url.deletingLastPathComponent()
-            guard let active = lastActivity(of: project), active < cutoff else { continue }
-            let bytes = walker.size(of: url.path)
-            guard bytes >= thresholds.projectMinBytes else { continue }
-            let idle = Int(env.now().timeIntervalSince(active) / 86_400)
-            out.append(Suggestion(
-                id: "proj-" + url.path, title: "\(kind) in \(project.lastPathComponent)",
-                detail: "Project untouched for \(idle) days (\(env.abbreviate(project.path))). \(rebuildHint[kind] ?? "")",
-                command: "rm -rf " + Shell.quote(url.path), bytes: bytes,
-                risk: kind == "Python venv" ? .review : .safe, category: .projects,
-                items: [SuggestionItem(path: url.path, bytes: bytes)]))
-        }
-        return out.sorted { $0.bytes > $1.bytes }.prefix(limit).map { $0 }
-    }
-
-    /// Most recent sign of life: git index, manifests, lockfiles, or the folder itself.
-    private func lastActivity(of project: URL) -> Date? {
-        let markers = [".git/index", ".git/HEAD", "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
-                       "bun.lockb", "Cargo.toml", "Cargo.lock", "Package.swift", "Package.resolved", "pyproject.toml",
-                       "requirements.txt", "uv.lock", "Pipfile"]
-        func mtime(_ u: URL) -> Date? { try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
-        var best = mtime(project)
-        for m in markers {
-            if let d = mtime(project.appendingPathComponent(m)), d > (best ?? .distantPast) { best = d }
-        }
-        return best
     }
 
     // MARK: Time Machine

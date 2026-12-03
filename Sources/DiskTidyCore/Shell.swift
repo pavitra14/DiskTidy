@@ -57,6 +57,9 @@ public enum Shell {
         env["HOMEBREW_NO_ANALYTICS"] = "1"
         env["HOMEBREW_NO_INSTALL_CLEANUP"] = "1"
         env["NO_COLOR"] = "1"
+        // git: never take index locks while only reading, never stop to ask for credentials.
+        env["GIT_OPTIONAL_LOCKS"] = "0"
+        env["GIT_TERMINAL_PROMPT"] = "0"
         p.environment = env
         let out = Pipe()
         p.standardOutput = out

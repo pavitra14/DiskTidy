@@ -27,11 +27,18 @@ public struct Rule: Codable, Hashable, Sendable, Identifiable {
     /// True when the path size is an upper bound of what the command frees.
     public var estimated: Bool?
     public var autoClean: AutoCleanAction?
+    /// Built-in only. The rule has no folder of its own to measure: it shows only when `probe` returns a size.
+    public var probeOnly: Bool?
+    /// Executable names that mean this tool is in use right now (`Xcode`). The suggestion says so, and
+    /// auto-clean skips the rule while one is running.
+    public var inUseBy: [String]?
+    /// What it costs to get back once cleared: `fast`, `minutes` or `slow`.
+    public var rebuild: Rebuild?
     /// Set by the loader, never read from JSON.
     public var builtIn: Bool = false
 
     enum CodingKeys: String, CodingKey {
-        case id, title, detail, category, risk, paths, command, minBytes, probe, estimated, autoClean
+        case id, title, detail, category, risk, paths, command, minBytes, probe, estimated, autoClean, rebuild, probeOnly, inUseBy
     }
 }
 
@@ -69,7 +76,7 @@ public enum RuleLoader {
             var r = r
             r.builtIn = builtIn
             // A dropped-in JSON file must never be able to cause deletion or execution.
-            if !builtIn { r.autoClean = nil; r.probe = nil }
+            if !builtIn { r.autoClean = nil; r.probe = nil; r.probeOnly = nil }
             return r
         }
     }
@@ -102,6 +109,7 @@ public enum RuleLoader {
     public static func lint(_ rules: [Rule]) -> [String] {
         var errors: [String] = []
         var ids = Set<String>()
+        var pathOwner: [String: String] = [:]
         for r in rules {
             func err(_ m: String) { errors.append("\(r.id): \(m)") }
             if !ids.insert(r.id).inserted { err("duplicate id") }
@@ -110,11 +118,16 @@ public enum RuleLoader {
             if r.title.isEmpty { err("empty title") }
             if r.detail.isEmpty { err("empty detail") }
             if r.command.isEmpty { err("empty command") }
-            if r.paths.isEmpty { err("no paths") }
+            let probeOnly = r.probeOnly ?? false
+            if probeOnly && r.probe == nil { err("probeOnly needs a probe") }
+            if r.paths.isEmpty && !probeOnly { err("no paths") }
             for p in r.paths {
                 if !(p.hasPrefix("~/") || p.hasPrefix("/")) { err("path '\(p)' must start with ~/ or /") }
                 if p.contains("..") { err("path '\(p)' contains ..") }
                 if p == "~/" || p == "/" || p == "~" { err("path '\(p)' is too broad") }
+                // Sizes are summed per rule, so the same folder in two rules would be counted twice.
+                if !probeOnly, let other = pathOwner[p], other != r.id { err("path '\(p)' is also in rule '\(other)'") }
+                if !probeOnly { pathOwner[p] = r.id }
             }
             if let probe = r.probe, !Probes.names.contains(probe) { err("unknown probe '\(probe)'") }
             if let a = r.autoClean {

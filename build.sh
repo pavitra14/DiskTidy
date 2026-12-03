@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="${VERSION:-0.2.0}"
+VERSION="${VERSION:-0.3.0}"
 
 # macOS 27's command line tools lack SwiftUI's macro plugin; build against an older SDK if one is installed.
 if [ -z "${SDKROOT:-}" ] && [ ! -d /Applications/Xcode.app ]; then

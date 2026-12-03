@@ -16,7 +16,11 @@ extension AppModel {
         let policy = SafetyPolicy(env: env, allowedRoots: extraAllowedRoots, scanRoot: explorerScan?.root)
         let trasher = Trasher(env: env, policy: policy)
         let urls = paths.map { URL(fileURLWithPath: $0) }
-        let (done, failed) = await Task.detached { trasher.trash(urls) }.value
+        // How to get each thing back, if we know, goes into the removal log next to its size.
+        var hints: [String: String] = [:]
+        for s in allSuggestions { for i in s.items { if let h = i.hint { hints[i.path] = h } } }
+        for p in projects { for a in p.artifacts where hints[a.path] == nil { hints[a.path] = "\(a.kind): \(a.hint)" } }
+        let (done, failed) = await Task.detached { trasher.trash(urls, hints: hints) }.value
 
         var finderTrashed: [String] = []
         var reallyFailed: [TrashFailure] = []
@@ -71,6 +75,15 @@ extension AppModel {
                 updated.append(s)
             }
             allSuggestions = updated
+
+            // Projects: take removed build output out of the totals.
+            for i in projects.indices {
+                let gone = projects[i].artifacts.filter { isGone($0.path) }
+                guard !gone.isEmpty else { continue }
+                let removed = gone.reduce(Int64(0)) { $0 + $1.bytes }
+                projects[i].artifacts.removeAll { isGone($0.path) }
+                projects[i].totalBytes = max(0, projects[i].totalBytes - removed)
+            }
 
             largeFiles.removeAll { isGone($0.path) }
             for g in dupeGroups.indices { dupeGroups[g].files.removeAll { isGone($0.path) } }
@@ -225,12 +238,17 @@ extension AppModel {
     func postNotification() {
         guard canNotify else { return }
         let decision = NotificationPolicy.decide(enabled: settings.notifications, totalFound: totalFound, free: disk.free,
-                                                 total: disk.total, hasSuggestions: !suggestions.isEmpty)
+                                                 total: disk.total, hasSuggestions: !suggestions.isEmpty, growthAlert: devGrower != nil)
         guard decision.notify else { return }
         let lowDisk = decision.lowDisk
         let content = UNMutableNotificationContent()
         content.title = lowDisk ? "Your disk is getting full" : "Weekly disk check"
-        content.body = "\(formatBytes(totalFound)) can be reclaimed (\(formatBytes(totalReclaimable)) safely). Open DiskTidy to review."
+        if let g = devGrower, let growth = g.growth {
+            content.title = "\(g.title) is growing"
+            content.body = "It grew \(formatBytes(growth)) since the last scan. \(formatBytes(totalReclaimable)) can be cleared safely. Open DiskTidy to review."
+        } else {
+            content.body = "\(formatBytes(totalFound)) can be reclaimed (\(formatBytes(totalReclaimable)) safely). Open DiskTidy to review."
+        }
         content.sound = .default
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
     }

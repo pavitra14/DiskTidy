@@ -8,6 +8,22 @@ public enum Risk: String, Codable, CaseIterable, Sendable {
     public var label: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
 }
 
+/// How costly it is to get something back once it's gone. Deliberately qualitative: real times vary
+/// too much between machines to quote minutes.
+public enum Rebuild: String, Codable, CaseIterable, Sendable {
+    case fast       // seconds
+    case minutes    // a build or a download
+    case slow       // a long build, a large download, or a rebuilt VM
+
+    public var label: String {
+        switch self {
+        case .fast: "Back in seconds"
+        case .minutes: "Back in minutes"
+        case .slow: "Slow to get back"
+        }
+    }
+}
+
 public enum Category: String, Codable, CaseIterable, Sendable {
     case system, devtools, ai, apps, downloads, projects, backups, other
 
@@ -42,8 +58,10 @@ public enum Category: String, Codable, CaseIterable, Sendable {
 public struct SuggestionItem: Codable, Hashable, Sendable, Identifiable {
     public var path: String
     public var bytes: Int64
+    /// How to get it back, written to the removal log so you can rebuild later.
+    public var hint: String?
     public var id: String { path }
-    public init(path: String, bytes: Int64) { self.path = path; self.bytes = bytes }
+    public init(path: String, bytes: Int64, hint: String? = nil) { self.path = path; self.bytes = bytes; self.hint = hint }
 }
 
 public struct Suggestion: Identifiable, Hashable, Codable, Sendable {
@@ -62,13 +80,18 @@ public struct Suggestion: Identifiable, Hashable, Codable, Sendable {
     public var estimated: Bool
     /// True when a built-in auto-clean action exists for this suggestion.
     public var autoCleanable: Bool
+    /// What it costs to regenerate, when known.
+    public var rebuild: Rebuild?
+    /// Name of a running tool that uses this (`Xcode`): clearing it now could disturb work in progress.
+    public var busyWith: String?
 
     public init(id: String, title: String, detail: String, command: String, bytes: Int64,
                 risk: Risk, category: Category, items: [SuggestionItem] = [], growth: Int64? = nil,
-                estimated: Bool = false, autoCleanable: Bool = false) {
+                estimated: Bool = false, autoCleanable: Bool = false, rebuild: Rebuild? = nil, busyWith: String? = nil) {
         self.id = id; self.title = title; self.detail = detail; self.command = command
         self.bytes = bytes; self.risk = risk; self.category = category; self.items = items
         self.growth = growth; self.estimated = estimated; self.autoCleanable = autoCleanable
+        self.rebuild = rebuild; self.busyWith = busyWith
     }
 
     /// Local ranking, no network involved: big, safe and growing floats to the top.
@@ -122,8 +145,10 @@ public struct ScanReport: Sendable {
     public var skipped: [SkippedPath]
     public var duration: TimeInterval
     public var cancelled: Bool = false
+    /// Every repository and build-output folder found under the project roots.
+    public var projects: [DevProject] = []
 }
 
 public func formatBytes(_ b: Int64) -> String {
-    ByteCountFormatter.string(fromByteCount: b, countStyle: .file)
+    b == 0 ? "0 bytes" : ByteCountFormatter.string(fromByteCount: b, countStyle: .file)
 }

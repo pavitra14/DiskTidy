@@ -286,6 +286,9 @@ struct SuggestionRow: View {
                     }
                     Text(s.detail).font(.callout).foregroundStyle(.secondary)
                         .lineLimit(expanded ? nil : 2).multilineTextAlignment(.leading)
+                    if let note = metaNote {
+                        Text(note).font(.caption).foregroundStyle(.secondary)
+                    }
                     if let g = s.growth, g > 50 << 20 {
                         Text("Grew \(formatBytes(g)) since the last scan.").font(.caption).foregroundStyle(Theme.color(for: .review))
                     }
@@ -301,6 +304,14 @@ struct SuggestionRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    /// "Back in minutes. Xcode is open right now." Shown only when there is something to say.
+    private var metaNote: String? {
+        var parts: [String] = []
+        if let r = s.rebuild { parts.append(r.label) }
+        if let busy = s.busyWith { parts.append("\(busy) is running now, so close it first") }
+        return parts.isEmpty ? nil : parts.joined(separator: ". ") + "."
     }
 
     private var details: some View {

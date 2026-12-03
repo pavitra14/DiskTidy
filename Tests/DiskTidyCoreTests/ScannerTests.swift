@@ -133,7 +133,7 @@ import Testing
         project("notarust", ageDays: 200, buildDir: "target", manifest: "readme.txt")   // 'target' without Cargo.toml
         let ids = Set(scanner(t).staleProjects().map { ($0.id as NSString).lastPathComponent })
         let titles = Set(scanner(t).staleProjects().map(\.title))
-        #expect(ids == ["node_modules", "target"])
+        #expect(ids == ["old", "rust-old"])
         #expect(titles == ["node_modules in old", "Rust target in rust-old"])
     }
 
@@ -161,6 +161,61 @@ import Testing
         #expect(s.risk == .safe)
         #expect(s.command.hasPrefix("rm -rf '"))
         #expect(s.command.contains("'\\''"), "single quote in the path must be escaped")
+    }
+
+    /// Makes `code/<name>` with each (folder, manifest files) pair, everything aged `ageDays`.
+    func makeProject(_ t: TempHome, _ name: String, ageDays: Double = 200, repo: Bool = false,
+                     artifacts: [String], manifests: [String]) -> URL {
+        let dir = t.mkdir("code/\(name)")
+        for a in artifacts { t.write("\(a)/blob", bytes: 3 * MB, in: dir) }
+        for m in manifests { t.write(m, bytes: 2, in: dir) }
+        if repo { t.write(".git/index", bytes: 10, in: dir) }
+        let all = (try? FileManager.default.subpathsOfDirectory(atPath: dir.path)) ?? []
+        for sub in all.reversed() { t.age(dir.appendingPathComponent(sub), days: ageDays) }
+        t.age(dir, days: ageDays)
+        return dir
+    }
+
+    @Test func genericFolderNamesNeedAManifestThatProvesTheTool() {
+        let t = TempHome()
+        _ = makeProject(t, "gradle", artifacts: ["build"], manifests: ["build.gradle.kts"])
+        _ = makeProject(t, "flutter", artifacts: ["build", ".dart_tool"], manifests: ["pubspec.yaml"])
+        _ = makeProject(t, "pods", artifacts: ["Pods"], manifests: ["Podfile"])
+        _ = makeProject(t, "tf", artifacts: [".terraform"], manifests: ["main.tf"])
+        _ = makeProject(t, "composer", artifacts: ["vendor"], manifests: ["composer.json"])
+        _ = makeProject(t, "dotnet", artifacts: ["obj"], manifests: ["app.csproj"])
+        // Same folder names, no proof: must be left alone.
+        _ = makeProject(t, "plain-build", artifacts: ["build"], manifests: ["readme.txt"])
+        _ = makeProject(t, "go-vendor", artifacts: ["vendor"], manifests: ["go.mod"])
+        _ = makeProject(t, "plain-pods", artifacts: ["Pods"], manifests: ["readme.txt"])
+        _ = makeProject(t, "plain-bin", artifacts: ["bin"], manifests: ["run.sh"])
+        let found = Set(scanner(t).discoverProjects().filter { !$0.artifacts.isEmpty }.map(\.name))
+        #expect(found == ["gradle", "flutter", "pods", "tf", "composer", "dotnet"])
+    }
+
+    @Test func aProjectIsOneSuggestionListingEveryArtifact() {
+        let t = TempHome()
+        _ = makeProject(t, "full", artifacts: ["node_modules", ".next", "target"], manifests: ["package.json", "Cargo.toml"])
+        let out = scanner(t).staleProjects()
+        #expect(out.count == 1)
+        #expect(out[0].items.count == 3)
+        #expect(out[0].rebuild == .slow, "a Rust target makes the whole set slow to get back")
+        #expect(out[0].bytes >= 9 * Int64(MB))
+    }
+
+    @Test func artifactsGroupUnderTheirRepositoryAndSourceEditsKeepItFresh() {
+        let t = TempHome()
+        let repo = makeProject(t, "mono", repo: true, artifacts: [], manifests: ["package.json"])
+        t.write("packages/a/node_modules/blob", bytes: 3 * MB, in: repo)
+        t.write("packages/a/package.json", bytes: 2, in: repo)
+        for sub in (try? FileManager.default.subpathsOfDirectory(atPath: repo.path))!.reversed() { t.age(repo.appendingPathComponent(sub), days: 200) }
+        t.age(repo, days: 200)
+        let projects = scanner(t).discoverProjects()
+        #expect(projects.count == 1 && projects[0].isRepo && projects[0].artifacts.count == 1)
+        #expect(scanner(t).staleProjects().count == 1)
+        // Editing a file under src/ with nothing committed still counts as activity.
+        t.write("src/main.swift", bytes: 5, ageDays: 1, in: repo)
+        #expect(scanner(t).staleProjects().isEmpty)
     }
 
     // MARK: Whole scan

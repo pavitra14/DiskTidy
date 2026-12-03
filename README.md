@@ -37,11 +37,12 @@ It never deletes anything on its own. You read the command, then copy it, run it
 
 ## What you get
 
-- **A ranked answer.** 39 known space hogs, from Xcode and Homebrew caches to Docker, Ollama models, stale `node_modules`, old installers and apps you never open. Each is labelled **Safe** (rebuilds by itself), **Review** (look first) or **Careful** (can delete something you want).
+- **A ranked answer.** 72 known space hogs, from Xcode and Homebrew caches to Docker (images, build cache, volumes and the VM disk separately), Ollama models, stale `node_modules`, old installers and apps you never open. Each is labelled **Safe** (rebuilds by itself), **Review** (look first) or **Careful** (can delete something you want).
 - **Every folder, by size.** Measure your home folder, the whole disk or any drive. A 21 GB home folder took 1.4 seconds on my Mac. Drill down, reveal in Finder, and see the same scan as a treemap.
 - **What's growing.** DiskTidy compares scans over time and shows which folders grew, so you find out before the disk is full.
 - **Copies and big files.** Find duplicates and keep one, or replace the extras with APFS clones so every name keeps working. Browse the largest files by size, age and type.
 - **A weekly check-in.** It runs from the menu bar and speaks up only when there's a lot to clear or the disk is getting full. Optional auto-clean is off by default.
+- **Built for developers.** A **Projects** view shows what each repository costs (source, build output, git history). Idle projects' build output (`node_modules`, Rust `target`, Gradle `build`, Pods, `.terraform`, `.next` and more) is offered per project, with how long it takes to get back. Old Xcode versions, simulator runtimes and Node/Python/Ruby/Rust versions are listed, keeping your default and anything a project pins. Repositories that need `git gc`, or are idle and fully pushed, are flagged. A project can list its own folders in a `.disktidy.json` ([details](docs/RULES.md#project-files)).
 - **Scriptable.** A command line tool with `--json`, a `disktidy://` URL scheme for Shortcuts, and cleanups defined as plain JSON that anyone can add to.
 
 <p align="center">
@@ -111,6 +112,11 @@ disktidy-cli diff                    # what grew between the last two scans
 disktidy-cli dupes ~/Downloads       # find duplicate files
 disktidy-cli autoclean               # dry run; add --yes --rules npm,pip to really run
 disktidy-cli system                  # what fills "System Data"
+disktidy-cli projects                # repositories and build output, with sizes
+disktidy-cli check --min-free 20GB   # exit 1 if free space is low (scripts, CI)
+disktidy-cli clean --rule xcode-derived --older-than 30d   # dry run; add --yes
+disktidy-cli clean --projects --idle-days 90               # idle projects' build output; add --yes
+disktidy-cli log                     # what was removed, and how to get it back
 disktidy-cli rules lint              # validate rules.json
 ```
 

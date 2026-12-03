@@ -121,7 +121,8 @@ public final class Trasher: @unchecked Sendable {
         self.env = env; self.policy = policy; self.walker = walker
     }
 
-    public func trash(_ urls: [URL]) -> (done: [TrashRecord], failed: [TrashFailure]) {
+    /// `hints` (path → how to get it back) go into the removal log next to the size.
+    public func trash(_ urls: [URL], hints: [String: String] = [:]) -> (done: [TrashRecord], failed: [TrashFailure]) {
         var done: [TrashRecord] = []
         var failed: [TrashFailure] = []
         for url in urls {
@@ -134,7 +135,9 @@ public final class Trasher: @unchecked Sendable {
                 let trashed = try move(safe)
                 let rec = TrashRecord(original: safe.path, trashed: trashed.path, bytes: bytes, date: env.now())
                 done.append(rec)
-                log(["action": "trash", "path": rec.original, "trashed": rec.trashed, "bytes": bytes])
+                var fields: [String: Any] = ["action": "trash", "path": rec.original, "trashed": rec.trashed, "bytes": bytes]
+                if let hint = hints[url.path] ?? hints[safe.path] { fields["restore"] = hint }
+                log(fields)
             } catch {
                 failed.append(TrashFailure(path: url.path, reason: "\(error)"))
                 log(["action": "trash-refused", "path": url.path, "reason": "\(error)"])

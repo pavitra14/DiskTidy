@@ -22,6 +22,18 @@ The bump workflow (`Bump DiskTidy` in the tap) is manual on purpose, so it doesn
 
 To test the build without publishing, run the Release workflow from a branch: `gh workflow run release.yml --repo pavitra14/DiskTidy`. Without a tag it builds and checks but skips the release.
 
+## Release from your own Mac (no GitHub Actions)
+
+```bash
+# 1. Add a "## [0.3.1] - date" section to CHANGELOG.md and write docs/release-notes/v0.3.1.md
+# 2. Commit and push to main
+./scripts/release-local.sh 0.3.1
+```
+
+It builds a universal app with `build.sh`, checks both architectures, the signature and the rules lint, zips it, tags `v0.3.1`, publishes the GitHub release with the notes file and the zip's `.sha256`, and commits the new `version` and `sha256` to `Casks/disktidy.rb` in the tap. It then downloads the published zip and checks its hash. It needs a toolchain that can build SwiftUI: full Xcode, or the command line tools plus an older SDK (`build.sh` finds one).
+
+A local build has **no build attestation**, so `gh attestation verify` fails for it; say so in the release notes and verify with the `.sha256` file. The cask's comment about attestation applies to releases built by Actions.
+
 ## Verify a release
 
 ```bash
