@@ -6,6 +6,12 @@ cd "$(dirname "$0")"
 
 VERSION="${VERSION:-0.2.0}"
 
+# macOS 27's command line tools lack SwiftUI's macro plugin; build against an older SDK if one is installed.
+if [ -z "${SDKROOT:-}" ] && [ ! -d /Applications/Xcode.app ]; then
+  for sdk in /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk /Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk; do
+    if [ -d "$sdk" ]; then export SDKROOT="$sdk"; break; fi
+  done
+fi
 swift build -c release ${SWIFT_BUILD_FLAGS:-}
 BIN="$(swift build -c release ${SWIFT_BUILD_FLAGS:-} --show-bin-path)"
 

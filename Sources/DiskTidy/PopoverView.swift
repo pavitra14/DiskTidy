@@ -32,6 +32,7 @@ struct PopoverView: View {
         }
         .padding(16)
         .frame(width: 360)
+        .fixedSize(horizontal: false, vertical: true)
         .tint(Theme.control)
     }
 
@@ -47,6 +48,7 @@ struct PopoverView: View {
             }
             .font(.system(size: 22))
             .monospacedDigit()
+            .lineLimit(1).minimumScaleFactor(0.6)
             StorageBar(total: model.disk.total, used: model.disk.used, clearable: model.clearableSegments,
                        highlighted: model.barHighlight, height: 8)
         }
